@@ -22,5 +22,6 @@ link_pacproxy_config() {
 
     register_autostart pacproxy \
         "s|__PYTHON__|$(command -v python3)|g" \
+        "s|__LOGDIR__|$HOME/Library/Logs|g" \
         "s|~/.config/pacproxy|$HOME/.config/pacproxy|g"
 }

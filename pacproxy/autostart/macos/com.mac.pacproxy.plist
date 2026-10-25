@@ -4,6 +4,8 @@
 <dict>
     <key>Label</key>
     <string>com.mac.pacproxy</string>
+    <key>Program</key>
+    <string>__PYTHON__</string>
     <key>ProgramArguments</key>
     <array>
         <string>__PYTHON__</string>
@@ -17,9 +19,16 @@
     <true/>
     <key>KeepAlive</key>
     <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
     <key>StandardOutPath</key>
-    <string>~/.config/pacproxy/pacproxy.log</string>
+    <string>__LOGDIR__/pacproxy-launchd.stdout.log</string>
     <key>StandardErrorPath</key>
-    <string>~/.config/pacproxy/pacproxy.log</string>
+    <string>__LOGDIR__/pacproxy-launchd.stderr.log</string>
+    <key>SoftResourceLimits</key>
+    <dict>
+        <key>NumberOfFiles</key>
+        <integer>4096</integer>
+    </dict>
 </dict>
 </plist>
