@@ -14,28 +14,36 @@ function Render-PacproxyAssets {
 
     $direct = @(Get-Content (Join-Path $officialDir "direct-domains.txt"))
     if (Test-Path (Join-Path $userDir "direct-domains.txt")) {
-        $direct += Get-Content (Join-Path $userDir "direct-domains.txt")
+        $direct += @(Get-Content (Join-Path $userDir "direct-domains.txt"))
     }
-    [IO.File]::WriteAllLines((Join-Path $outDir "direct-domains.txt"), ($direct | Select-Object -Unique), $utf8NoBom)
+    [IO.File]::WriteAllLines((Join-Path $outDir "direct-domains.txt"), @($direct | Where-Object { $_.Trim() } | Select-Object -Unique), $utf8NoBom)
 
     $proxy = @(Get-Content (Join-Path $officialDir "proxy-domains.txt"))
     if (Test-Path (Join-Path $userDir "proxy-domains.txt")) {
-        $proxy += Get-Content (Join-Path $userDir "proxy-domains.txt")
+        $proxy += @(Get-Content (Join-Path $userDir "proxy-domains.txt"))
     }
-    [IO.File]::WriteAllLines((Join-Path $outDir "proxy-domains.txt"), ($proxy | Select-Object -Unique), $utf8NoBom)
+    [IO.File]::WriteAllLines((Join-Path $outDir "proxy-domains.txt"), @($proxy | Where-Object { $_.Trim() } | Select-Object -Unique), $utf8NoBom)
 
     Copy-Item (Join-Path $officialDir "local-tlds.txt") $outDir
     Copy-Item (Join-Path $officialDir "cidrs-cn.txt") $outDir
 
     # 生成 PAC：直接指向上游（透明转发），不再经 pacproxy 二次分流
+    # -X utf8：Windows 下 python 默认用本地编码（GBK）读 UTF-8 规则文件会 UnicodeDecodeError
+    # gfw-pac.py 以 cwd 读 ./pac-template，须在 officialDir 下执行（同 posix 实现）
     $python = (Get-Command python -ErrorAction Stop).Source
-    & $python (Join-Path $officialDir "gfw-pac.py") -f (Join-Path $outDir "gfw.pac") `
-        -p "PROXY 127.0.0.1:9910" `
-        --proxy-domains (Join-Path $outDir "proxy-domains.txt") `
-        --direct-domains (Join-Path $outDir "direct-domains.txt") `
-        --localtld-domains (Join-Path $outDir "local-tlds.txt") `
-        --ip-file (Join-Path $outDir "cidrs-cn.txt")
-    if ($LASTEXITCODE -ne 0) { throw "gfw.pac 生成失败" }
+    Push-Location $officialDir
+    try {
+        & $python -X utf8 "gfw-pac.py" -f (Join-Path $outDir "gfw.pac") `
+            -p "PROXY 127.0.0.1:9910" `
+            --proxy-domains (Join-Path $outDir "proxy-domains.txt") `
+            --direct-domains (Join-Path $outDir "direct-domains.txt") `
+            --localtld-domains (Join-Path $outDir "local-tlds.txt") `
+            --ip-file (Join-Path $outDir "cidrs-cn.txt")
+        $gfwPacExitCode = $LASTEXITCODE
+    } finally {
+        Pop-Location
+    }
+    if ($gfwPacExitCode -ne 0) { throw "gfw.pac 生成失败" }
 
     # 自包含：复制服务脚本，产物目录可独立运行
     Copy-Item (Join-Path $REPO_ROOT "pacproxy\pacproxy.py") $outDir
@@ -109,6 +117,11 @@ function New-PacproxyConfigLink {
         -Argument $arguments `
         -Description "pacproxy 本地转发代理" `
         -RestartOnFailure
+}
+
+# 检查 pacproxy 配置单元是否可用（运行时需 python）
+function Test-PacproxyRuntime {
+    $null -ne (Get-Command python -ErrorAction SilentlyContinue)
 }
 
 Export-ModuleMember -Function Test-PacproxyRuntime, Render-PacproxyTask, New-PacproxyConfigLink
