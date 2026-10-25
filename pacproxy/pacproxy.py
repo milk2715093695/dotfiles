@@ -8,7 +8,7 @@
     python3 pacproxy.py --listen 6046            # 换监听端口
     python3 pacproxy.py --upstream 127.0.0.1:7890
     python3 pacproxy.py --rules-dir ~/my/rules   # 换规则目录（默认 ~/.config/pacproxy）
-    python3 pacproxy.py --transparent            # 透明劫持: 监听 0.0.0.0:6045, 由 iptables REDIRECT 注入, 需 root
+    python3 pacproxy.py --transparent            # 透明劫持: 监听 127.0.0.1:6045, 由 iptables REDIRECT 注入, 需 root
     python3 pacproxy.py --test                   # 打印决策对拍后退出
 """
 
@@ -575,8 +575,27 @@ async def _handle_http(
 
     if decision == "direct":
         path = (parsed.path or "/") + (("?" + parsed.query) if parsed.query else "")
-        outgoing = f"{method} {path} {version}\r\n".encode() + _strip_hop_headers(
-            rest_headers
+        kept = [
+            line
+            for line in _strip_hop_headers(rest_headers).rstrip(b"\r\n").split(b"\r\n")
+            if line
+        ]
+        # 源站请求必须是相对路径形式，而客户端在 keep-alive 复用连接上发来的
+        # 后续请求不会被这里改写（会被原样 pipe 给源站），绝对形式会让源站 404。
+        # 因此直连时要求源站回完即关，浏览器便不会复用该连接。Upgrade 握手
+        # （明文 WebSocket）除外：那之后是隧道流量，且必须保留 Upgrade 头。
+        # ponytail: 牺牲直连 keep-alive 换正确性；若要保留复用，需按响应 framing 循环改写每个请求行。
+        if not any(line.lower().startswith(b"upgrade:") for line in kept):
+            kept = [
+                line
+                for line in kept
+                if not line.lower().startswith(b"connection:")
+            ]
+            kept.append(b"Connection: close")
+        outgoing = (
+            f"{method} {path} {version}\r\n".encode()
+            + b"\r\n".join(kept)
+            + b"\r\n\r\n"
         )
     else:
         outgoing = header  # 绝对路径形式直通 9910
@@ -720,8 +739,9 @@ async def _self_test(store: RuleStore) -> None:
 async def _serve(store: RuleStore, config: ProxyConfig) -> None:
     """启动代理服务并保持运行。"""
 
-    # 透明劫持模式的唯一用途是接收 iptables REDIRECT 注入，绑定 0.0.0.0；HTTP 模式默认绑 127.0.0.1
-    listen_host = "0.0.0.0" if config.transparent else config.listen_host
+    # 透明劫持模式同样绑 127.0.0.1：iptables REDIRECT (nat OUTPUT) 会把目的地改写成
+    # 127.0.0.1:<port>, 通配地址不是必需(实测两机落点均为 127.0.0.1:6045), 少暴露一个面
+    listen_host = config.listen_host
     handler = (
         functools.partial(_handle_transparent, store, config)
         if config.transparent
@@ -770,7 +790,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--listen-host",
         default=DEFAULT_LISTEN_HOST,
-        help=f"监听地址（默认 {DEFAULT_LISTEN_HOST}；透明模式强制 0.0.0.0）",
+        help=f"监听地址（默认 {DEFAULT_LISTEN_HOST}）",
     )
     parser.add_argument(
         "--listen",
@@ -786,7 +806,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--transparent",
         action="store_true",
-        help="透明劫持模式：读 SO_ORIGINAL_DST 决策并转发，监听 0.0.0.0",
+        help="透明劫持模式：读 SO_ORIGINAL_DST 决策并转发（监听地址同 --listen-host）",
     )
     parser.add_argument(
         "--test", action="store_true", help="打印决策对拍后退出，不启动服务"

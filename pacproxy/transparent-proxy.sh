@@ -1,6 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/bash
 # 透明分流 iptables 规则管理（阶段 1 / Termux）。
-# 依赖 pacproxy-tp 模块服务（Magisk, 0.0.0.0:6045 透明模式）与上游引擎（127.0.0.1:9910）。
+# 依赖 pacproxy-tp 模块服务（Magisk, 127.0.0.1:6045 透明模式）与上游引擎（127.0.0.1:9910）。
 # 用法: transparent-proxy.sh {start|stop|status}
 # 需 root；start/stop 幂等。
 
