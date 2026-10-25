@@ -23,7 +23,9 @@ if ! mkdir "$LOCKDIR" 2>/dev/null; then
     exit 0
 fi
 echo $$ > "$LOCKDIR/pid"
-trap 'rm -rf "$LOCKDIR"' EXIT TERM INT
+# 注意: TERM 必须在 trap 内 exit, 否则只删锁不退出 → 老实例继续跑且锁已空 → 双实例
+trap 'rm -rf "$LOCKDIR"' EXIT
+trap 'rm -rf "$LOCKDIR"; exit 0' TERM INT
 
 LAUNCH() {
     setsid "$PYTHON" "$MODDIR/pacproxy.py" --rules-dir "$MODDIR/rules" --override-dir "$MODDIR/user-overrides" --upstream "$UPSTREAM" --transparent --listen "$PORT" $LOGLEVEL_OPT --log "$LOGDIR/pacproxy.log" >> "$LOGDIR/pacproxy.log" 2>&1 &

@@ -18,14 +18,22 @@ LOCKDIR="$LOGDIR/watchdog.lock"
 
 unset LD_PRELOAD
 
+# 停旧 watchdog: 按模块路径杀。旧版 trap 的 TERM 不退出 → 需 -9 兜底; 且它的延迟 trap 会
+# rm 掉新实例刚建的锁 → 必须等它真死再启动新的, 否则锁丢失(单实例保护失效)
+stop_watchdogs() {
+    pkill -f "$MODDIR/watchdog.sh" 2>/dev/null
+    i=0
+    while [ $i -lt 10 ] && pgrep -f "$MODDIR/watchdog.sh" >/dev/null 2>&1; do
+        sleep 1
+        i=$((i + 1))
+    done
+    pkill -9 -f "$MODDIR/watchdog.sh" 2>/dev/null
+    rm -rf "$LOCKDIR"
+}
+
 start_service() {
     mkdir -p "$LOGDIR"
-    # 停旧 watchdog: 锁目录内 pid (flock 失败后回退 mkdir 锁)
-    if [ -r "$LOCKDIR/pid" ]; then
-        kill "$(cat "$LOCKDIR/pid" 2>/dev/null)" 2>/dev/null
-        sleep 1
-    fi
-    rm -rf "$LOCKDIR"
+    stop_watchdogs
 
     # 等上游就绪(上游可能晚于本模块启动), 探测不了也照样起 pacproxy
     UPSTREAM_PORT=${UPSTREAM##*:}
@@ -36,6 +44,10 @@ start_service() {
         i=$((i + 1))
     done
 
+    # 先停旧 pacproxy: 否则新实例 bind 6045 失败(Errno 98)而旧进程(可能旧代码)继续跑
+    pkill -f "pacproxy.py.*transparent" 2>/dev/null
+    sleep 1
+
     setsid "$PYTHON" "$MODDIR/pacproxy.py" \
         --rules-dir "$MODDIR/rules" \
         --override-dir "$MODDIR/user-overrides" \
@@ -44,7 +56,7 @@ start_service() {
         --listen "$PORT" \
         $LOGLEVEL_OPT \
         --log "$LOGDIR/pacproxy.log" \
-        >> "$LOGDIR/pacproxy.log" 2>&1 &
+        >> "$LOGDIR/pacproxy.stdout.log" 2>&1 &
 
     iptables -w -t nat -N PAC_TP 2>/dev/null
     iptables -w -t nat -F PAC_TP
@@ -57,11 +69,7 @@ start_service() {
 }
 
 stop_service() {
-    if [ -r "$LOCKDIR/pid" ]; then
-        kill "$(cat "$LOCKDIR/pid" 2>/dev/null)" 2>/dev/null
-        sleep 1
-    fi
-    rm -rf "$LOCKDIR"
+    stop_watchdogs
     iptables -w -t nat -D OUTPUT -j PAC_TP 2>/dev/null
     iptables -w -t nat -D OUTPUT -p tcp -j PAC_TP 2>/dev/null
     iptables -w -t nat -F PAC_TP 2>/dev/null
