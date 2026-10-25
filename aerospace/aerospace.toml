@@ -139,6 +139,9 @@ default-root-container-orientation = 'auto'
     # 均衡窗口尺寸，保持嵌套结构不被破坏。
     b = 'balance-sizes; mode main'
 
+    # 手动 resync：修复后台窗口关闭/跨 workspace 移动后的图标残留。
+    s = 'exec-and-forget sketchybar --trigger aerospace_resync; mode main'
+
     # sticky is not yet supported https://github.com/nikitabobko/AeroSpace/issues/2
     #s = 'layout sticky tiling; mode main'
 
