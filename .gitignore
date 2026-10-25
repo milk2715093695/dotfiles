@@ -85,7 +85,10 @@ __pycache__/
 # pacproxy.py 单源在主仓库 (pacproxy/pacproxy.py)，模块目录不保存副本
 /pacproxy/magisk/pacproxy-tp/pacproxy.py
 
-# 模块基础规则：随模块入库（cidrs-cn 等为模块默认配置）
-# 用户定制为手机端本地文件，不入仓库
+# 模块基础规则：不入库（打包时由 build.sh 从上游子模块 pacproxy/gfw-pac 取纯官方数据）
+/pacproxy/magisk/pacproxy-tp/rules/*
+!/pacproxy/magisk/pacproxy-tp/rules/.gitkeep
+
+# 用户定制规则：设备端本地文件（个人数据），不入仓库
 /pacproxy/magisk/pacproxy-tp/user-overrides/*
 !/pacproxy/magisk/pacproxy-tp/user-overrides/.gitkeep

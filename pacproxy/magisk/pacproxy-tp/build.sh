@@ -36,21 +36,18 @@ cp -R "$MODDIR/module.prop" "$MAIN_PY" "$MODDIR/service.sh" \
 # 2) python 运行时 (bin/lib) — tar 自带权限位(同样会被 set_default_perm 覆盖, 由 customize.sh 恢复)
 "$(command -v tar)" -xzf "$PYTHON_TAR" -C "$WORK"
 
-# 3) rules: 快照源目录真数据(基础规则随包发布); user-overrides: 恒占位(用户数据不打包)
+# 3) rules: 基础规则直接取上游子模块(纯官方数据, 仓库不追踪规则文件);
+#    user-overrides: 恒占位(个人规则安装后写入设备, 不入包)
+UPSTREAM="$(cd "$MODDIR/../.." && pwd)/gfw-pac"
 mkdir -p "$WORK/rules" "$WORK/user-overrides"
-# 有真文件(非 .gitkeep)则快照复制; 全空/不存在则占位, 避免 glob 展开失败
-has_real=""
-if [ -d "$MODDIR/rules" ]; then
-    has_real="$(ls -A "$MODDIR/rules" 2>/dev/null | grep -v '^\.gitkeep$' || true)"
-fi
-if [ -n "$has_real" ]; then
-    find "$MODDIR/rules" -type f \! -name '.gitkeep' -exec cp -f {} "$WORK/rules/" \;
-else
-    touch "$WORK/rules/.gitkeep"
-fi
+for f in cidrs-cn.txt direct-domains.txt proxy-domains.txt local-tlds.txt; do
+    if [ ! -f "$UPSTREAM/$f" ]; then
+        echo "缺失上游规则 $UPSTREAM/$f (子模块未初始化? 先 git submodule update --init)" >&2
+        exit 1
+    fi
+    cp -f "$UPSTREAM/$f" "$WORK/rules/$f"
+done
 touch "$WORK/user-overrides/.gitkeep"
-# 快照源存在时清理占位 (有真文件就不再留 .gitkeep)
-[ -n "$(ls -A "$WORK/rules" 2>/dev/null | grep -v '^\.gitkeep$')" ] && rm -f "$WORK/rules/.gitkeep"
 
 # 4) 打包 (Magisk zip = 无 META-INF, 根为模块结构; 先删旧产物避免追加; 排除 macOS AppleDouble 只针对 ._ 前缀)
 rm -f "$OUT"

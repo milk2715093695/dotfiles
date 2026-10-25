@@ -6,7 +6,8 @@
 
 - **自包含**: 模块目录内嵌 python 运行时(`python/`), 不依赖 Termux/系统 python
 - **上游自配置**: 代理地址由 `service.sh` 里 `UPSTREAM` 决定(默认 `127.0.0.1:9910`)
-- **规则全自动**: `update.sh` 拉取官方 gfw-pac + 合并 `user-overrides/` 本地规则
+- **规则分层**: zip 内置上游 `zhiyi7/gfw-pac` 官方规则(打包时从仓库子模块取); 个人规则放设备端 `user-overrides/`, 决策时叠加
+- **规则刷新**: `update.sh` 联网重取官方规则并与 `user-overrides/` 合并
 - **保活**: `watchdog.sh` 每 10s 检查, 崩溃重启, 连续 3 次失败退避 5min
 - **幂等 iptables**: PAC_TP 链被清理时自动重建
 
@@ -29,7 +30,9 @@ su -c "sh /data/adb/modules/pacproxy-tp/service.sh start"
 su -c "sh /data/adb/modules/pacproxy-tp/update.sh"
 ```
 
-拉取官方 `zhiyi7/gfw-pac` 规则 + `user-overrides/` 合并 → 重启 pacproxy。
+拉取官方 `zhiyi7/gfw-pac` 规则 + `user-overrides/` 合并 → 重启 pacproxy（设备需能访问 raw.githubusercontent.com）。
+
+> ⚠️ `update.sh` 会用「官方规则 + `user-overrides/`」**整体重写** `rules/`:手改 `rules/` 的内容下次刷新就没了。要长期保留的个人规则请写进 `user-overrides/`（模块覆盖安装会清空 `$MODPATH`, 由 `customize.sh` 自动回填）。
 
 ## 构建 (从源码打包 Magisk zip)
 
@@ -52,6 +55,8 @@ pacproxy-tp/
 ├── update.sh            # 规则更新
 ├── uninstall.sh         # 清理 iptables
 ├── build.sh             # 打包 Magisk zip
+├── rules/               # 上游官方规则(打包时从子模块取; 设备端会被 update.sh 重写)
+├── user-overrides/      # 个人规则叠加层(设备本地数据, 不入仓库)
 ├── mk-python-slim.sh    # 裁剪 python 运行时
 ├── LICENSES/            # 第三方运行时许可文本
 └── NOTICE               # 许可声明

@@ -13,4 +13,10 @@ chmod 755 "$MODPATH"/service.sh \
     "$MODPATH"/python/bin/python \
     "$MODPATH"/python/bin/ld-musl-aarch64.so.1 2>/dev/null
 
+# 覆盖安装: Magisk 会清空 $MODPATH, 旧模块里的个人规则(user-overrides)回填
+OLD_USER_OVERRIDES=/data/adb/modules/pacproxy-tp/user-overrides
+for f in "$OLD_USER_OVERRIDES"/*.txt; do
+    [ -f "$f" ] && cp -f "$f" "$MODPATH/user-overrides/" 2>/dev/null
+done
+
 ui_print "- 已恢复可执行位 (customize.sh)"
