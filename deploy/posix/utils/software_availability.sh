@@ -16,6 +16,7 @@ get_software_command_name() {
         window.aerospace) printf '%s\n' "aerospace" ;;
         cli.gitlogue) printf '%s\n' "gitlogue" ;;
         cli.aria2) printf '%s\n' "aria2c" ;;
+        network.smartdns) printf '%s\n' "smartdns" ;;
         *) return 1 ;;
     esac
 }

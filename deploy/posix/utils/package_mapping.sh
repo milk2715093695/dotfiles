@@ -251,6 +251,8 @@ get_package_install_specs() {
         pacman:cli.aria2) printf '%s\n' "package|aria2" ;;
         pkg:cli.aria2) printf '%s\n' "package|aria2" ;;
 
+        brew:network.smartdns) printf '%s\n' "package|smartdns" ;;
+
         *) return 1 ;;  
     esac
 }

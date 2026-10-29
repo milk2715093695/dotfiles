@@ -7,6 +7,7 @@
   - [2. 目录结构](#2-目录结构)
   - [3. 配置路径约定](#3-配置路径约定)
     - [pacproxy 规则更新](#pacproxy-规则更新)
+    - [smartdns 规则更新](#smartdns-规则更新)
   - [4. 部署](#4-部署)
     - [4.1. 预设覆盖](#41-预设覆盖)
     - [4.2. Ubuntu / Linux（Ubuntu 优先）](#42-ubuntu--linuxubuntu-优先)
@@ -178,6 +179,12 @@ nvim 目前以 LazyVim 为主，只做了少量覆写，并接入了 tmux 导航
 │   └── gfw-pac                                 # 规则资产子模块
 ├── README.md
 ├── sketchybar              # SketchyBar 配置子模块
+├── smartdns                # smartdns 分流 DNS 配置
+│   ├── macos
+│   │   └── smartdns.conf   # macOS 源配置
+│   ├── dnsmasq-china-list  # CN 域名规则子模块
+│   └── rules               # 本地 CN 例外（隐私，不入库）
+│       └── cn-extra-domains.example
 ├── starship
 │   └── starship.toml       # starship 配置
 ├── tmux                    # tmux 配置
@@ -234,6 +241,8 @@ nvim 目前以 LazyVim 为主，只做了少量覆写，并接入了 tmux 导航
 - `~/.config/gitlogue/` -> `dotfiles/gitlogue/`
 - `~/.config/aria2/` -> `dotfiles/generated/aria2/`
 - `~/.config/pacproxy/` -> `dotfiles/generated/pacproxy/`
+- `/opt/homebrew/etc/smartdns/smartdns.conf` -> `dotfiles/generated/smartdns/smartdns.conf`
+- `/opt/homebrew/etc/smartdns/china-domains.txt` -> `dotfiles/generated/smartdns/china-domains.txt`
 
 `locals/` 目录用于存放机器特定的本地覆盖配置，不进入 Git 追踪。它与 `generated/` 渲染目录配合：
 
@@ -250,6 +259,26 @@ pacproxy 的规则来自两个来源，deploy 的 render 阶段合并后输出�
 - **本地覆盖**：`pacproxy/rules/` 下的同名文件（隐私，不入库）。用户直接添加或修改这些文件即可，deploy 时与官方规则合并去重（用户域名同时出现在两个列表时直连优先）。
 
 合并产物包括 pacproxy 服务读的规则文件，以及给浏览器等应用使用的 `gfw.pac`（PAC 直接指向本地上游 `127.0.0.1:9910`，不经过 pacproxy 二次分流）。修改 `pacproxy/rules/` 后，重新执行部署的 render 阶段即可生效：`./deploy/macos.sh --only pacproxy --config-mode replace-link`（Termux 对应 `./termux.sh --only pacproxy --config-mode replace-link`）。
+
+### smartdns 规则更新
+
+macOS 的 smartdns 配置和 CN 域名列表由 deploy 管理：
+
+- **源配置**：`smartdns/macos/smartdns.conf`。
+- **CN 规则上游**：`smartdns/dnsmasq-china-list/` 子模块（固定 felixonmars/dnsmasq-china-list 的提交）。
+- **本地例外**：`smartdns/rules/cn-extra-domains.txt`（隐私，不入库；模板见 `.example`）。
+
+render 阶段从子模块的 `accelerated-domains.china.conf` 提取 `server=/<domain>/...`，合并本地例外并去重排序，校验条数和关键域名后写入 `generated/smartdns/china-domains.txt`；同时把源配置复制到 `generated/smartdns/smartdns.conf`。link 阶段把这两个文件链接到 `/opt/homebrew/etc/smartdns/`，smartdns 仍读取原来的绝对路径。
+
+更新上游规则并重新部署：
+
+```bash
+git submodule update --remote smartdns/dnsmasq-china-list
+./deploy/macos.sh --only smartdns --config-mode replace-link
+sudo launchctl kickstart -k system/sh.brew.smartdns
+```
+
+`cn-extra-domains.txt` 缺失时按空文件处理。
 
 ## 4. 部署
 
@@ -275,14 +304,14 @@ pacproxy 的规则来自两个来源，deploy 的 render 阶段合并后输出�
 
 当前实际覆盖范围：
 
-- macOS：字体、WezTerm、CLI 工具、zsh 插件、Starship、zsh、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、tmux、pacproxy，以及 Aerospace + borders + SketchyBar 窗口管理栈
+- macOS：字体、WezTerm、CLI 工具、zsh 插件、Starship、zsh、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、tmux、pacproxy、smartdns，以及 Aerospace + borders + SketchyBar 窗口管理栈
 - Ubuntu / Linux：共享 POSIX 主流程，入口脚本以 Ubuntu 为主；包管理器优先级是 `apt -> dnf -> pacman -> brew`，实测除了字体安装被跳过以外其余在 Ubuntu 均可以成功
 - Windows：AltSnap、JetBrains Mono、WezTerm、PSGallery、CLI 工具、Starship、PowerShell、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、pacproxy
 - Termux：共享 POSIX 主流程，但 WezTerm 会被显式跳过，考虑到手机上使用 Termux 作为终端；aria2 与 pacproxy 以 runit 服务部署（Termux:Boot 拉起）
 
 补充说明：
 
-- 仓库当前包含 `tmux/plugins/tpm`、`sketchybar/` 与 `pacproxy/gfw-pac` 三个子模块，因此示例中的克隆命令保留 `--recurse-submodules`。
+- 仓库当前包含 `tmux/plugins/tpm`、`sketchybar/`、`pacproxy/gfw-pac` 与 `smartdns/dnsmasq-china-list` 四个子模块，因此示例中的克隆命令保留 `--recurse-submodules`。
 
 已知约束：
 

@@ -74,6 +74,11 @@ __pycache__/
 /pacproxy/rules/*
 !/pacproxy/rules/.gitkeep
 
+# smartdns 本地 CN 例外：隐私（暴露使用域名），只保留模板
+/smartdns/rules/*
+!/smartdns/rules/.gitkeep
+!/smartdns/rules/cn-extra-domains.example
+
 # 代理本地产物：运行日志与手动生成的 PAC
 /pacproxy/pacproxy.log
 /pacproxy/my_proxy.pac
