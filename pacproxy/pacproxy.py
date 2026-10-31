@@ -4,12 +4,11 @@
 读取渲染合并后的规则文件（deploy 渲染期生成），启动时预计算路由表，运行期只做查表与转发。
 
 用法:
-    python3 pacproxy.py                          # 默认: HTTP 模式监听 127.0.0.1:6045, 上游 127.0.0.1:9910
+    python3 pacproxy.py                          # 默认: HTTP 双栈监听 127.0.0.1 / [::1]:6045
     python3 pacproxy.py --listen 6046            # 换监听端口
     python3 pacproxy.py --upstream 127.0.0.1:7890
     python3 pacproxy.py --rules-dir ~/my/rules   # 换规则目录（默认 ~/.config/pacproxy）
     python3 pacproxy.py --transparent            # 透明劫持: 监听 127.0.0.1:6045, 由 iptables REDIRECT 注入, 需 root
-    python3 pacproxy.py --test                   # 打印决策对拍后退出
 """
 
 from __future__ import annotations
@@ -27,9 +26,11 @@ from pathlib import Path
 from typing import Literal, TypeAlias
 from urllib.parse import urlsplit
 
-DEFAULT_LISTEN_HOST = "127.0.0.1"
+DEFAULT_LISTEN_HOSTS = ("127.0.0.1", "::1")
 DEFAULT_LISTEN_PORT = 6045
-DEFAULT_UPSTREAM = "127.0.0.1:9910"
+DEFAULT_UPSTREAM_HOST = "127.0.0.1"
+DEFAULT_UPSTREAM_PORT = 9910
+DEFAULT_UPSTREAM = f"{DEFAULT_UPSTREAM_HOST}:{DEFAULT_UPSTREAM_PORT}"
 try:
     DEFAULT_RULES_DIR = Path.home() / ".config" / "pacproxy"
 except RuntimeError:
@@ -40,7 +41,6 @@ except RuntimeError:
 # Linux 特有：iptables REDIRECT 劫持后原始目标地址的 getsockopt 选项（macOS 无此特性）
 SO_ORIGINAL_DST = 80
 
-# 路由决策结果类型：直接连接目标或经上游代理转发
 Decision: TypeAlias = Literal["direct", "proxy"]
 
 logger = logging.getLogger("pacproxy")
@@ -55,18 +55,18 @@ class Rules:
     direct_groups: dict[int, frozenset[str]]
     proxy_groups: dict[int, frozenset[str]]
     local_tlds: frozenset[str]
-    cn_v4: dict[int, frozenset[int]]  # IPv4 prefixlen -> 网络地址 int 集合
-    cn_v6: dict[int, frozenset[int]]  # IPv6 prefixlen -> 网络地址 int 集合
+    cn_v4: dict[int, frozenset[int]]
+    cn_v6: dict[int, frozenset[int]]
 
 
 @dataclass(frozen=True)
 class ProxyConfig:
     """代理运行参数，全部可用 CLI 覆盖。"""
 
-    listen_host: str = DEFAULT_LISTEN_HOST
+    listen_hosts: tuple[str, ...] = DEFAULT_LISTEN_HOSTS
     listen_port: int = DEFAULT_LISTEN_PORT
-    upstream_host: str = "127.0.0.1"
-    upstream_port: int = 9910
+    upstream_host: str = DEFAULT_UPSTREAM_HOST
+    upstream_port: int = DEFAULT_UPSTREAM_PORT
     rules_dir: Path = DEFAULT_RULES_DIR
     override_dir: Path | None = None
     transparent: bool = False
@@ -77,7 +77,7 @@ class ProxyConfig:
     def rule_files(self) -> dict[str, Path]:
         """渲染合并后的四份规则文件路径（deploy 渲染期生成）。
 
-        叠加目录（override_dir）存在同名文件时，决策时按\"主文件 + 叠加文件\"合并
+        叠加目录（override_dir）存在同名文件时，决策时按“主文件 + 叠加文件”合并
         读取（override 追加，去重保序见 _merged_lines），保证用户自定义规则可随改随生效。
         """
 
@@ -183,6 +183,130 @@ def _is_private_literal(host: str) -> bool:
     )
 
 
+def _normalize_decision_host(host: str) -> str:
+    """规范化决策用 host：去掉端口和 IPv6 方括号，保留 IPv6 冒号。
+
+    Args:
+        host (str): URL/CONNECT 中的主机名，可能带端口或是 `[IPv6]` 形式。
+
+    Returns:
+        str: 小写、无端口、无方括号的主机名；裸 IPv6 保留全部分组。
+    """
+
+    host = host.strip()
+    if not host:
+        return ""
+
+    host = host.replace("%25", "%")
+
+    # 内部表示不要求 IPv6 方括号。
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        return host.lower()
+
+    try:
+        parsed = urlsplit(f"//{host}")
+    except ValueError:
+        return host.lower()
+
+    return (parsed.hostname or host).replace("%25", "%").lower()
+
+
+def _split_authority(authority: str, default_port: int = 443) -> tuple[str, int]:
+    """解析 CONNECT authority，支持 hostname、hostname:port 和 [IPv6]:port。
+
+    IPv6 必须带方括号：CONNECT authority 的裸 IPv6 与端口有歧义，按 RFC 拒绝。
+
+    Args:
+        authority (str): CONNECT 请求行中的 authority。
+        default_port (int): 未显式给出端口时的默认值。
+
+    Returns:
+        tuple[str, int]: 去掉方括号的主机名与端口；缺省端口为 `default_port`。
+
+    Raises:
+        ValueError: authority 为空、格式错误或端口非法。
+    """
+
+    authority = authority.strip()
+    if not authority:
+        raise ValueError("空的 CONNECT authority")
+    if authority.endswith(":"):
+        raise ValueError(f"端口为空: {authority}")
+
+    try:
+        parsed = urlsplit(f"//{authority}")
+        host = parsed.hostname
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError(f"非法的 authority: {authority}") from exc
+
+    if (
+        not host
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path
+        or parsed.query
+        or parsed.fragment
+    ):
+        raise ValueError(f"非法的 authority: {authority}")
+
+    # RFC 6874 的 zone id 在 URI 中写作 %25，socket 需要裸 %。
+    host = host.replace("%25", "%")
+
+    resolved_port = default_port if port is None else port
+    if not 1 <= resolved_port <= 65535:
+        raise ValueError(f"端口超出范围: {resolved_port}")
+
+    return host, resolved_port
+
+
+def _format_authority(host: str, port: int) -> str:
+    """格式化 CONNECT/Host 用的 authority，IPv6 自动补方括号。"""
+
+    if ":" in host:
+        return f"[{host}]:{port}"
+    return f"{host}:{port}"
+
+
+def _parse_listen_hosts(value: str) -> tuple[str, ...]:
+    """解析逗号分隔的监听地址，支持 `[IPv6]` 写法并去重。"""
+
+    hosts: list[str] = []
+    for item in value.split(","):
+        host = item.strip()
+        if host.startswith("[") and host.endswith("]"):
+            host = host[1:-1]
+        if host and host not in hosts:
+            hosts.append(host)
+
+    if not hosts:
+        raise ValueError("监听地址不能为空")
+    return tuple(hosts)
+
+
+def _is_ipv4_literal(host: str) -> bool:
+    """判断是否为 IPv4 字面量，透明模式只接受这种监听地址。"""
+
+    try:
+        return ipaddress.ip_address(host).version == 4
+    except ValueError:
+        return False
+
+
+def _transparent_listen_host(host: str) -> str | None:
+    """把透明模式的监听地址归一到 IPv4；不支持的名字返回 None。"""
+
+    if host.lower() == "localhost":
+        return "127.0.0.1"
+    if _is_ipv4_literal(host):
+        return host
+    return None
+
+
 def _in_cn(
     ip_int: int,
     bit_width: int,
@@ -247,9 +371,7 @@ class RuleStore:
         ov_key = f"{name}_ov"
         if ov_key in self._paths:
             lines += [
-                line
-                for line in _read_lines(self._paths[ov_key])
-                if line not in lines
+                line for line in _read_lines(self._paths[ov_key]) if line not in lines
             ]
         return lines
 
@@ -260,6 +382,7 @@ class RuleStore:
         proxy = self._merged_lines("proxy")
         local_tlds = _read_lines(self._paths["tlds"])
 
+        # 按前缀长度分桶，运行时按地址族选表。
         cn_v4: dict[int, set[int]] = {}
         cn_v6: dict[int, set[int]] = {}
         for cidr in _read_lines(self._paths["cidrs"]):
@@ -312,7 +435,7 @@ class RuleStore:
             Decision: `direct` 或 `proxy`。
         """
 
-        host = host.split(":")[0].lower()
+        host = _normalize_decision_host(host)
 
         if host in self._decision_cache:
             logger.debug("决策缓存 hit: %s -> %s", host, self._decision_cache[host])
@@ -352,22 +475,33 @@ class RuleStore:
             return "direct"
         if _match_suffix(host, rules.proxy_domains, rules.proxy_groups):
             return "proxy"
+
+        # 先做 IP 决策，避免 IPv6 被 isPlainHostName 误判或触发 DNS。
+        try:
+            ipaddress.ip_address(host)
+        except ValueError:
+            pass
+        else:
+            return self.decide_ip(host)
+
         if "." not in host or host == "localhost":
-            return "direct"  # isPlainHostName
+            return "direct"  # PAC: isPlainHostName
+
         if host[host.rfind(".") :] in rules.local_tlds:
-            return "direct"  # .test / .localhost
+            return "direct"  # PAC: local TLD
+
         if _is_private_literal(host):
-            return "direct"  # isPrivateIp(host)
+            return "direct"  # PAC: isPrivateIp
 
         try:
             address_infos = await asyncio.get_running_loop().getaddrinfo(
                 host, None, proto=socket.IPPROTO_TCP
             )
         except OSError:
-            logger.debug("DNS 解析失败 %s, 兜底走代理", host)
-            return "proxy"  # dnsResolve 失败与 PAC 一致，兜底走代理
+            logger.debug("DNS 解析失败 %s，兜底走代理", host)
+            return "proxy"  # PAC: dnsResolve 失败也走代理
 
-        # 任一解析结果命中直连（私网/中国段）即直连，与 PAC 的 dnsResolve 语义一致
+        # 与 PAC dnsResolve 一致：任一解析结果直连即直连。
         if any(self.decide_ip(str(item[4][0])) == "direct" for item in address_infos):
             return "direct"
 
@@ -383,7 +517,7 @@ async def _pipe(
         while chunk := await source.read(65536):
             destination.write(chunk)
             await destination.drain()
-    except (ConnectionError, OSError, asyncio.CancelledError):
+    except (ConnectionError, OSError):
         pass
     finally:
         destination.close()
@@ -454,15 +588,14 @@ async def _connect_target(
         try:
             return await asyncio.open_connection(host, port)
         except OSError as exc:
-            logger.warning("直连失败 %s:%d: %s", host, port, exc)
+            logger.warning("直连失败 %s: %s", _format_authority(host, port), exc)
             return None
 
+    upstream = _format_authority(config.upstream_host, config.upstream_port)
     try:
         return await asyncio.open_connection(config.upstream_host, config.upstream_port)
     except OSError as exc:
-        logger.warning(
-            "上游代理不可达 %s:%d: %s", config.upstream_host, config.upstream_port, exc
-        )
+        logger.warning("上游代理不可达 %s: %s", upstream, exc)
         return None
 
 
@@ -484,21 +617,27 @@ async def _request_upstream_tunnel(
         bool: 上游确认建立隧道时 True，否则 False。
     """
 
-    connect_line = f"CONNECT {host}:{port} HTTP/1.1\r\nHost: {host}:{port}\r\n\r\n"
+    authority = _format_authority(host, port)
+    connect_line = f"CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n\r\n"
     upstream_writer.write(connect_line.encode())
     await upstream_writer.drain()
 
     try:
-        status = (await upstream_reader.readuntil(b"\r\n\r\n")).split(b" ", 2)[1]
+        status_line = await upstream_reader.readuntil(b"\r\n\r\n")
     except (asyncio.IncompleteReadError, asyncio.LimitOverrunError):
-        logger.warning("上游对 CONNECT %s:%d 未返回状态行", host, port)
+        logger.warning("上游对 CONNECT %s 未返回状态行", authority)
         return False
 
+    parts = status_line.split(b" ", 2)
+    if len(parts) < 2:
+        logger.warning("上游对 CONNECT %s 返回了非法状态行", authority)
+        return False
+
+    status = parts[1]
     if not status.startswith(b"2"):
         logger.warning(
-            "上游拒绝 CONNECT %s:%d, status=%s",
-            host,
-            port,
+            "上游拒绝 CONNECT %s, status=%s",
+            authority,
             status.decode(errors="replace"),
         )
         return False
@@ -517,7 +656,7 @@ async def _tunnel(
     """处理 CONNECT 请求：决策后建立上游隧道并双向转发。"""
 
     decision = await store.decide(host)
-    logger.info("CONNECT %s:%d -> %s", host, port, decision)
+    logger.info("CONNECT %s -> %s", _format_authority(host, port), decision)
 
     upstream = await _connect_target(config, host, port, decision)
     if upstream is None:
@@ -526,9 +665,10 @@ async def _tunnel(
     upstream_reader, upstream_writer = upstream
 
     if decision != "direct":
-        if not await _request_upstream_tunnel(
+        tunnel_ready = await _request_upstream_tunnel(
             upstream_reader, upstream_writer, host, port
-        ):
+        )
+        if not tunnel_ready:
             await _write_http_error(client_writer, "502 Bad Gateway")
             upstream_writer.close()
             return
@@ -565,12 +705,18 @@ async def _handle_http(
     )
 
     decision = await store.decide(host)
-    logger.info("HTTP %s %s -> %s", method, url, decision)
+
+    # 本机 HTTP 请求量很大；默认只记外部请求，--verbose 才把本机请求展开到 DEBUG。
+    if host.lower() in {"127.0.0.1", "localhost", "::1"}:
+        logger.debug("HTTP %s %s -> %s", method, url, decision)
+    else:
+        logger.info("HTTP %s %s -> %s", method, url, decision)
 
     upstream = await _connect_target(config, host, port, decision)
     if upstream is None:
         await _write_http_error(writer, "502 Bad Gateway")
         return
+
     upstream_reader, upstream_writer = upstream
 
     if decision == "direct":
@@ -580,25 +726,21 @@ async def _handle_http(
             for line in _strip_hop_headers(rest_headers).rstrip(b"\r\n").split(b"\r\n")
             if line
         ]
-        # 源站请求必须是相对路径形式，而客户端在 keep-alive 复用连接上发来的
-        # 后续请求不会被这里改写（会被原样 pipe 给源站），绝对形式会让源站 404。
-        # 因此直连时要求源站回完即关，浏览器便不会复用该连接。Upgrade 握手
-        # （明文 WebSocket）除外：那之后是隧道流量，且必须保留 Upgrade 头。
-        # ponytail: 牺牲直连 keep-alive 换正确性；若要保留复用，需按响应 framing 循环改写每个请求行。
+
+        # 这里只改写首个请求行；若浏览器在 keep-alive 连接上复用，后续请求仍是
+        # 绝对 URL，源站可能返回 404。因此直连时要求源站回完即关；Upgrade 握手除外。
         if not any(line.lower().startswith(b"upgrade:") for line in kept):
             kept = [
-                line
-                for line in kept
-                if not line.lower().startswith(b"connection:")
+                line for line in kept if not line.lower().startswith(b"connection:")
             ]
             kept.append(b"Connection: close")
+
         outgoing = (
-            f"{method} {path} {version}\r\n".encode()
-            + b"\r\n".join(kept)
-            + b"\r\n\r\n"
+            f"{method} {path} {version}\r\n".encode() + b"\r\n".join(kept) + b"\r\n\r\n"
         )
     else:
-        outgoing = header  # 绝对路径形式直通 9910
+        # 上游代理接收绝对 URL，保持原始请求头即可。
+        outgoing = header
 
     upstream_writer.write(outgoing)
     await upstream_writer.drain()
@@ -638,25 +780,25 @@ async def _handle_transparent(
             logger.debug("读取 SO_ORIGINAL_DST 失败: %s", exc)
             return
 
-        # 透明模式安全防护: 目标为本机回环+监听端口 = 自转发循环(外部连接到
-        # 127.0.0.1:6045 的流量被 REDIRECT 进来, 若再连回自身端口会无限递归)。
-        # 任何合法透明流量目标不可能是 pacproxy 自身监听端口, 直接丢弃。
+        # 目标为自身监听端口时丢弃，避免 REDIRECT 自循环。
         if ip_text.startswith("127.") and port == config.listen_port:
-            logger.debug("透明连接目标为本机监听端口, 丢弃: %s", ip_text)
+            logger.debug("透明连接目标为本机监听端口，丢弃: %s", ip_text)
             return
 
         decision = store.decide_ip(ip_text)
-        logger.info("透明 %s:%d -> %s", ip_text, port, decision)
+        logger.info("透明 %s -> %s", _format_authority(ip_text, port), decision)
 
         upstream = await _connect_target(config, ip_text, port, decision)
         if upstream is None:
             return
+
         upstream_reader, upstream_writer = upstream
 
         if decision != "direct":
-            if not await _request_upstream_tunnel(
+            tunnel_ready = await _request_upstream_tunnel(
                 upstream_reader, upstream_writer, ip_text, port
-            ):
+            )
+            if not tunnel_ready:
                 upstream_writer.close()
                 return
 
@@ -685,8 +827,8 @@ async def _handle_connection(
         method, target, _version = first_line.split(" ", 2)
 
         if method == "CONNECT":
-            host, _separator, port = target.partition(":")
-            await _tunnel(store, config, reader, writer, host, int(port or 443))
+            host, port = _split_authority(target)
+            await _tunnel(store, config, reader, writer, host, port)
         else:
             await _handle_http(store, config, reader, writer, header)
     except (asyncio.IncompleteReadError, asyncio.LimitOverrunError, ValueError):
@@ -697,82 +839,82 @@ async def _handle_connection(
         writer.close()
 
 
-async def _self_test(store: RuleStore) -> None:
-    """打印一组 host 与 IP 的路由决策，供与 PAC 行为对拍验证。"""
-
-    probe_hosts = [
-        "api.openai.com",
-        "chatgpt.com",
-        "github.com",
-        "www.bilibili.com",
-        "www.baidu.com",
-        "gitee.com",
-        "opencode.ai",
-        "unknownforeign.net",
-        "localhost",
-        "intranet-box",
-        "foo.test",
-    ]
-
-    for host in probe_hosts:
-        decision = await store.decide(host)
-        print(f"{host:22} -> {decision}")
-
-    probe_ips = [
-        "10.0.0.5",
-        "192.168.1.1",
-        "172.16.0.1",
-        "127.0.0.1",
-        "223.5.5.5",
-        "114.114.114.114",
-        "1.1.1.1",
-        "8.8.8.8",
-        "2606:4700::1111",
-        "2001:4860:4860::8888",
-    ]
-
-    for ip_text in probe_ips:
-        decision = store.decide_ip(ip_text)
-        print(f"{ip_text:22} -> {decision}")
-
-
 async def _serve(store: RuleStore, config: ProxyConfig) -> None:
     """启动代理服务并保持运行。"""
 
-    # 透明劫持模式同样绑 127.0.0.1：iptables REDIRECT (nat OUTPUT) 会把目的地改写成
-    # 127.0.0.1:<port>, 通配地址不是必需(实测两机落点均为 127.0.0.1:6045), 少暴露一个面
-    listen_host = config.listen_host
+    # 透明劫持仅 IPv4：REDIRECT 落点是 127.0.0.1:<port>。
+    listen_hosts = config.listen_hosts
+    if config.transparent:
+        normalized: list[str] = []
+        skipped: list[str] = []
+        for host in listen_hosts:
+            ipv4_host = _transparent_listen_host(host)
+            if ipv4_host is None:
+                skipped.append(host)
+            elif ipv4_host not in normalized:
+                normalized.append(ipv4_host)
+        listen_hosts = tuple(normalized)
+        if skipped:
+            logger.debug("透明模式忽略非 IPv4 监听地址: %s", ", ".join(skipped))
+
+    if not listen_hosts:
+        raise ValueError("没有可用的监听地址")
+
+    upstream_authority = _format_authority(config.upstream_host, config.upstream_port)
     handler = (
         functools.partial(_handle_transparent, store, config)
         if config.transparent
         else functools.partial(_handle_connection, store, config)
     )
 
-    try:
-        server = await asyncio.start_server(handler, listen_host, config.listen_port)
-    except OSError as exc:
-        logger.error("监听失败 %s:%d: %s", listen_host, config.listen_port, exc)
-        raise
+    servers: list[tuple[str, asyncio.Server]] = []
+    failures: list[tuple[str, OSError]] = []
+    for host in listen_hosts:
+        try:
+            server = await asyncio.start_server(handler, host, config.listen_port)
+        except OSError as exc:
+            failures.append((host, exc))
+            continue
+        servers.append((host, server))
 
+    if not servers:
+        host, exc = failures[0]
+        logger.error(
+            "监听失败 %s: %s", _format_authority(host, config.listen_port), exc
+        )
+        raise exc
+
+    for host, exc in failures:
+        logger.warning(
+            "跳过监听 %s: %s", _format_authority(host, config.listen_port), exc
+        )
+
+    listen_authorities = ", ".join(
+        _format_authority(host, config.listen_port) for host, _ in servers
+    )
     mode = "透明劫持" if config.transparent else "HTTP"
     logger.info(
-        "pacproxy(%s) 监听 %s:%d, 直连 / 转发 %s:%d",
+        "pacproxy(%s) 监听 %s，直连 / 转发 %s",
         mode,
-        listen_host,
-        config.listen_port,
-        config.upstream_host,
-        config.upstream_port,
+        listen_authorities,
+        upstream_authority,
     )
 
     if not config.transparent:
         logger.info(
-            "export HTTPS_PROXY=http://%s:%d NO_PROXY=localhost,127.0.0.1",
-            config.listen_host,
-            config.listen_port,
+            "export HTTPS_PROXY=http://%s NO_PROXY=localhost,127.0.0.1,::1",
+            _format_authority(servers[0][0], config.listen_port),
         )
 
-    async with server:
-        await server.serve_forever()
+    try:
+        await asyncio.gather(*(server.serve_forever() for _, server in servers))
+    finally:
+        for _, server in servers:
+            server.close()
+        await asyncio.gather(
+            *(server.wait_closed() for _, server in servers),
+            return_exceptions=True,
+        )
 
 
 def _parse_args() -> argparse.Namespace:
@@ -789,8 +931,10 @@ def _parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--listen-host",
-        default=DEFAULT_LISTEN_HOST,
-        help=f"监听地址（默认 {DEFAULT_LISTEN_HOST}）",
+        type=_parse_listen_hosts,
+        default=DEFAULT_LISTEN_HOSTS,
+        dest="listen_hosts",
+        help="监听地址，逗号分隔（默认 127.0.0.1,::1；透明模式仅 IPv4）",
     )
     parser.add_argument(
         "--listen",
@@ -801,15 +945,12 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--upstream",
         default=DEFAULT_UPSTREAM,
-        help=f"上游 HTTP 代理 host:port（默认 {DEFAULT_UPSTREAM}）",
+        help=f"上游 HTTP 代理 host:port 或 [IPv6]:port（默认 {DEFAULT_UPSTREAM}）",
     )
     parser.add_argument(
         "--transparent",
         action="store_true",
-        help="透明劫持模式：读 SO_ORIGINAL_DST 决策并转发（监听地址同 --listen-host）",
-    )
-    parser.add_argument(
-        "--test", action="store_true", help="打印决策对拍后退出，不启动服务"
+        help="透明劫持模式：读 SO_ORIGINAL_DST 决策并转发（仅支持 IPv4 监听）",
     )
     parser.add_argument(
         "-v", "--verbose", action="store_true", help="输出 DEBUG 级别日志"
@@ -830,13 +971,15 @@ def _parse_args() -> argparse.Namespace:
 def _build_config(args: argparse.Namespace) -> ProxyConfig:
     """把 CLI 参数组装成 `ProxyConfig`。"""
 
-    upstream_host, _separator, upstream_port = args.upstream.partition(":")
+    upstream_host, upstream_port = _split_authority(
+        args.upstream, default_port=DEFAULT_UPSTREAM_PORT
+    )
 
     return ProxyConfig(
-        listen_host=args.listen_host,
+        listen_hosts=args.listen_hosts,
         listen_port=args.listen,
         upstream_host=upstream_host,
-        upstream_port=int(upstream_port or DEFAULT_UPSTREAM.split(":")[1]),
+        upstream_port=upstream_port,
         rules_dir=args.rules_dir,
         override_dir=args.override_dir,
         transparent=args.transparent,
@@ -846,7 +989,7 @@ def _build_config(args: argparse.Namespace) -> ProxyConfig:
 
 
 def main() -> None:
-    """CLI 入口：`--test` 打印决策对拍，默认启动代理服务。"""
+    """CLI 入口：启动代理服务。"""
 
     args = _parse_args()
     config = _build_config(args)
@@ -854,10 +997,7 @@ def main() -> None:
     store = RuleStore(config.rule_files)
 
     try:
-        if args.test:
-            asyncio.run(_self_test(store))
-        else:
-            asyncio.run(_serve(store, config))
+        asyncio.run(_serve(store, config))
     except KeyboardInterrupt:
         pass
 
