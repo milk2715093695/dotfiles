@@ -171,11 +171,6 @@ default-root-container-orientation = 'auto'
     if.app-id = 'com.apple.finder'
     run = ['layout floating']
 
-[[on-window-detected]]
-    if.app-id = 'org.keepassxc.keepassxc'
-    run = ['layout floating', 'move-node-to-workspace files']
-
-
 # 兜底规则
 [[on-window-detected]]
     if.app-name-regex-substring = '[Bb]rowser'
