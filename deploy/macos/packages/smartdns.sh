@@ -38,6 +38,12 @@ render_smartdns_config() {
         return 1
     fi
 
+    local brew_prefix
+    if ! brew_prefix="$(brew --prefix 2>/dev/null)" || [ -z "$brew_prefix" ]; then
+        error "无法读取 Homebrew 前缀"
+        return 1
+    fi
+
     mkdir -p "$output_dir" || return 1
 
     list_tmp="$(mktemp "$output_dir/china-domains.txt.XXXXXX")" || return 1
@@ -78,8 +84,8 @@ render_smartdns_config() {
         fi
     done
 
-    if ! cp "$source_config" "$config_tmp"; then
-        error "复制 smartdns 配置失败"
+    if ! sed "s|__HOMEBREW_PREFIX__|$brew_prefix|g" "$source_config" >"$config_tmp"; then
+        error "展开 smartdns 配置失败"
         rm -f "$list_tmp" "$config_tmp"
         return 1
     fi
@@ -98,7 +104,13 @@ render_smartdns_config() {
 
 # 链接 smartdns 配置与规则列表
 link_smartdns_config() {
-    local runtime_dir="/opt/homebrew/etc/smartdns"
+    local brew_prefix
+    if ! brew_prefix="$(brew --prefix 2>/dev/null)" || [ -z "$brew_prefix" ]; then
+        error "无法读取 Homebrew 前缀"
+        return 1
+    fi
+
+    local runtime_dir="$brew_prefix/etc/smartdns"
     local runtime_config="$runtime_dir/smartdns.conf"
     local runtime_list="$runtime_dir/china-domains.txt"
     local generated_config="$REPO_ROOT/generated/smartdns/smartdns.conf"

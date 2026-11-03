@@ -239,8 +239,8 @@ nvim 目前以 LazyVim 为主，只做了少量覆写，并接入了 tmux 导航
 - `~/.config/gitlogue/` -> `dotfiles/gitlogue/`
 - `~/.config/aria2/` -> `dotfiles/generated/aria2/`
 - `~/.config/routeproxy/` -> `dotfiles/generated/routeproxy/`
-- `/opt/homebrew/etc/smartdns/smartdns.conf` -> `dotfiles/generated/smartdns/smartdns.conf`
-- `/opt/homebrew/etc/smartdns/china-domains.txt` -> `dotfiles/generated/smartdns/china-domains.txt`
+- `$(brew --prefix)/etc/smartdns/smartdns.conf` -> `dotfiles/generated/smartdns/smartdns.conf`
+- `$(brew --prefix)/etc/smartdns/china-domains.txt` -> `dotfiles/generated/smartdns/china-domains.txt`
 
 `locals/` 目录用于存放机器特定的本地覆盖配置，不进入 Git 追踪。它与 `generated/` 渲染目录配合：
 
@@ -275,7 +275,7 @@ macOS 的 smartdns 配置和 CN 域名列表由 deploy 管理：
 - **CN 规则上游**：`smartdns/dnsmasq-china-list/` 子模块（固定 felixonmars/dnsmasq-china-list 的提交）。
 - **本地例外**：`smartdns/rules/cn-extra-domains.txt`（隐私，不入库；模板见 `.example`）。
 
-render 阶段从子模块的 `accelerated-domains.china.conf` 提取 `server=/<domain>/...`，合并本地例外并去重排序，校验条数和关键域名后写入 `generated/smartdns/china-domains.txt`；同时把源配置复制到 `generated/smartdns/smartdns.conf`。link 阶段把这两个文件链接到 `/opt/homebrew/etc/smartdns/`，smartdns 仍读取原来的绝对路径。
+render 阶段从子模块的 `accelerated-domains.china.conf` 提取 `server=/<domain>/...`，合并本地例外并去重排序，校验条数和关键域名后写入 `generated/smartdns/china-domains.txt`；同时把源配置中的 `__HOMEBREW_PREFIX__` 展开为 `$(brew --prefix)`，写入 `generated/smartdns/smartdns.conf`。link 阶段把这两个文件链接到 `$(brew --prefix)/etc/smartdns/`，smartdns 读取展开后的绝对路径。
 
 更新上游规则并重新部署：
 
