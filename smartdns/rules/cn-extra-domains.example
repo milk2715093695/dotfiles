@@ -4,7 +4,7 @@
 # 用法：cp smartdns/rules/cn-extra-domains.example smartdns/rules/cn-extra-domains.txt
 #
 # 这里只放“确实需要走国内 DNS、但上游 china-list 未覆盖”的域名。
-# 海外服务、代理域名不要放这里；它们由 pacproxy 的路由规则处理。
+# 海外服务、代理域名不要放这里；它们由 routeproxy 的路由规则处理。
 #
 # 示例（不要直接启用 example.cn）：
 # example.cn

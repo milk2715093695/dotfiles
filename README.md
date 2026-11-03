@@ -6,7 +6,7 @@
   - [1. 效果展示](#1-效果展示)
   - [2. 目录结构](#2-目录结构)
   - [3. 配置路径约定](#3-配置路径约定)
-    - [pacproxy 规则更新](#pacproxy-规则更新)
+    - [routeproxy 部署与规则](#routeproxy-部署与规则)
     - [smartdns 规则更新](#smartdns-规则更新)
   - [4. 部署](#4-部署)
     - [4.1. 预设覆盖](#41-预设覆盖)
@@ -170,13 +170,11 @@ nvim 目前以 LazyVim 为主，只做了少量覆写，并接入了 tmux 导航
 │       ├── Plugins.ps1                         # 插件配置
 │       └── Secrets                             # 密码管理（除了示例文件外不会被追踪）
 │           └── Example.ps1                     # 示例
-├── pacproxy                                    # pacproxy 本地转发代理
-│   ├── pacproxy.py                             # 代理服务主体
-│   ├── autostart                               # 多平台自启动定义（macos plist、termux runit）
-│   ├── rules                                   # 本地规则覆盖（隐私，不入库）
-│   │   ├── direct-domains.txt                  # 直连覆盖（与官方 direct-domains.txt 合并）
-│   │   └── proxy-domains.txt                   # 代理覆盖（与官方 proxy-domains.txt 合并）
-│   └── gfw-pac                                 # 规则资产子模块
+├── routeproxy                                  # Rust 版本地转发代理
+│   ├── config                                  # 各平台配置模板
+│   ├── rules/user-overrides                    # 本地规则覆盖（隐私，不入库）
+│   ├── autostart                               # 多平台自启动定义
+│   └── upstream/gfw-pac                        # 规则资产子模块
 ├── README.md
 ├── sketchybar              # SketchyBar 配置子模块
 ├── smartdns                # smartdns 分流 DNS 配置
@@ -240,7 +238,7 @@ nvim 目前以 LazyVim 为主，只做了少量覆写，并接入了 tmux 导航
 - `~/.config/fastfetch/` -> `dotfiles/fastfetch/`
 - `~/.config/gitlogue/` -> `dotfiles/gitlogue/`
 - `~/.config/aria2/` -> `dotfiles/generated/aria2/`
-- `~/.config/pacproxy/` -> `dotfiles/generated/pacproxy/`
+- `~/.config/routeproxy/` -> `dotfiles/generated/routeproxy/`
 - `/opt/homebrew/etc/smartdns/smartdns.conf` -> `dotfiles/generated/smartdns/smartdns.conf`
 - `/opt/homebrew/etc/smartdns/china-domains.txt` -> `dotfiles/generated/smartdns/china-domains.txt`
 
@@ -251,14 +249,23 @@ nvim 目前以 LazyVim 为主，只做了少量覆写，并接入了 tmux 导航
 
 `generated/` 是统一的渲染产物目录（gitignored），由 deploy 的 render 阶段自动生成。纯文件型配置的符号链接指向 `generated/` 而非源目录。
 
-### pacproxy 规则更新
+### routeproxy 部署与规则
 
-pacproxy 的规则来自两个来源，deploy 的 render 阶段合并后输出到 `generated/pacproxy/`（`~/.config/pacproxy` 指向此目录）：
+`routeproxy` 是 Rust 版本地转发代理，dotfiles 只保留配置模板、deploy、版本 pin `routeproxy/VERSION` 和最终规则生成：从 `gfw-pac` 读取四份规则文件，合并 `routeproxy/rules/user-overrides/`（隐私，不入库），调用 `rules build` 生成最终 `rules.toml`。
 
-- **官方规则**：`pacproxy/gfw-pac/` 子模块（每周自动更新），提供 `direct-domains.txt`、`proxy-domains.txt`、`local-tlds.txt`、`cidrs-cn.txt` 四份基础文件。
-- **本地覆盖**：`pacproxy/rules/` 下的同名文件（隐私，不入库）。用户直接添加或修改这些文件即可，deploy 时与官方规则合并去重（用户域名同时出现在两个列表时直连优先）。
+**Android 手动流程**
 
-合并产物包括 pacproxy 服务读的规则文件，以及给浏览器等应用使用的 `gfw.pac`（PAC 直接指向本地上游 `127.0.0.1:9910`，不经过 pacproxy 二次分流）。修改 `pacproxy/rules/` 后，重新执行部署的 render 阶段即可生效：`./deploy/macos.sh --only pacproxy --config-mode replace-link`（Termux 对应 `./termux.sh --only pacproxy --config-mode replace-link`）。
+1. 自己安装 Magisk 模块，保留模块自带的 Android `config.toml`。
+2. 在 Termux 生成规则，不注册开机自启（不要加 `--yes-install`）：
+
+   ```bash
+   ./deploy/termux.sh --only routeproxy --config-mode replace-link
+   ```
+
+   开机自启提示选择“否”。
+3. 只把 `generated/routeproxy/rules.toml` 手动放进模块的规则路径。
+
+不要把 Termux 的 `generated/routeproxy/config.toml` 拷进 Android 模块：它使用 `mode = "http"` 和 Termux 家目录路径；Android 模块需要 `mode = "transparent"` 和 `/data/adb/routeproxy/` 路径，应使用模块自带配置或 `routeproxy/config/android.toml`。
 
 ### smartdns 规则更新
 
@@ -292,7 +299,7 @@ sudo launchctl kickstart -k system/sh.brew.smartdns
 - `prepare -> install（若缺失）-> recheck availability -> render -> link -> update`
 - 软件安装与配置链接分离；软件仍不可用时，会跳过后续 render/link/update，而不是强行继续
 - render 阶段负责将基础配置与平台差异（`@platform:`）和本地差异（`@locals:`）合并，输出到 `generated/`；无标记时走快路径（直接复制）
-- link 阶段对需要开机自启的单元（如 aria2、pacproxy）会询问并注册启动项：macOS 为 `launchd`（`~/Library/LaunchAgents/`），Termux 为 `runit`（`$PREFIX/var/service/`，由 Termux:Boot 拉起），Windows 为计划任务；无交互 TTY 时默认跳过，`--yes-install` 可自动确认
+- link 阶段对需要开机自启的单元（如 aria2、routeproxy）会询问并注册启动项：macOS 为 `launchd`（`~/Library/LaunchAgents/`），Termux 为 `runit`（`$PREFIX/var/service/`，由 Termux:Boot 拉起），Windows 为计划任务；无交互 TTY 时默认跳过，`--yes-install` 可自动确认
 - 配置部署以符号链接为主，冲突处理统一由 `--config-mode` / `-ConfigMode` 控制
 
 部署脚本会：
@@ -304,14 +311,14 @@ sudo launchctl kickstart -k system/sh.brew.smartdns
 
 当前实际覆盖范围：
 
-- macOS：字体、WezTerm、CLI 工具、zsh 插件、Starship、zsh、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、tmux、pacproxy、smartdns，以及 Aerospace + borders + SketchyBar 窗口管理栈
+- macOS：字体、WezTerm、CLI 工具、zsh 插件、Starship、zsh、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、tmux、routeproxy、smartdns，以及 Aerospace + borders + SketchyBar 窗口管理栈
 - Ubuntu / Linux：共享 POSIX 主流程，入口脚本以 Ubuntu 为主；包管理器优先级是 `apt -> dnf -> pacman -> brew`，实测除了字体安装被跳过以外其余在 Ubuntu 均可以成功
-- Windows：AltSnap、JetBrains Mono、WezTerm、PSGallery、CLI 工具、Starship、PowerShell、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、pacproxy
-- Termux：共享 POSIX 主流程，但 WezTerm 会被显式跳过，考虑到手机上使用 Termux 作为终端；aria2 与 pacproxy 以 runit 服务部署（Termux:Boot 拉起）
+- Windows：AltSnap、JetBrains Mono、WezTerm、PSGallery、CLI 工具、Starship、PowerShell、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、routeproxy
+- Termux：共享 POSIX 主流程，但 WezTerm 会被显式跳过，考虑到手机上使用 Termux 作为终端；aria2、routeproxy 以 runit 服务部署（Termux:Boot 拉起）
 
 补充说明：
 
-- 仓库当前包含 `tmux/plugins/tpm`、`sketchybar/`、`pacproxy/gfw-pac` 与 `smartdns/dnsmasq-china-list` 四个子模块，因此示例中的克隆命令保留 `--recurse-submodules`。
+- 仓库当前包含 `tmux/plugins/tpm`、`sketchybar/`、`routeproxy/upstream/gfw-pac` 与 `smartdns/dnsmasq-china-list` 四个子模块，因此示例中的克隆命令保留 `--recurse-submodules`。
 
 已知约束：
 
@@ -381,7 +388,7 @@ sudo launchctl kickstart -k system/sh.brew.smartdns
 | Aerospace | — | x | |
 | borders | — | x | |
 | SketchyBar | — | x | |
-| pacproxy | pacproxy | | x |
+| routeproxy | routeproxy | | x |
 
 示例：
 
@@ -477,6 +484,7 @@ chmod +x ./deploy/termux.sh
   - [X] Sketchybar 配置
   - [X] fastfetch 配置
   - [X] gitlogue 配置
+  - [X] 网络栈配置
 - 部署
   - [X] Ubuntu 部署脚本
   - [X] macOS 部署脚本
