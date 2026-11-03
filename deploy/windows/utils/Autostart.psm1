@@ -8,9 +8,9 @@ Set-StrictMode -Version Latest
 #   支持注册与撤销。
 #
 # 用法：
-#   Register-AutostartTask -DeployContext $DeployContext -Name "pacproxy" `
+#   Register-AutostartTask -DeployContext $DeployContext -Name "routeproxy" `
 #       -Execute $python -Argument $arguments [-Description "..."] [-RestartOnFailure]
-#   Unregister-AutostartTask -Name "pacproxy"
+#   Unregister-AutostartTask -Name "routeproxy"
 
 # 注册计划任务（登录触发；可选失败每分钟重启）
 function Register-AutostartTask {

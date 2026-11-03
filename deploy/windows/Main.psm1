@@ -151,13 +151,13 @@ function Main {
             Tags = @("beauty")
         }
         @{
-            StageName = "配置 pacproxy 本地代理"
-            Name = "pacproxy"
-            AvailabilityCheck = ({ Test-PacproxyRuntime }).GetNewClosure()
+            StageName = "配置 routeproxy 本地代理"
+            Name = "routeproxy"
+            AvailabilityCheck = ({ Test-Routeproxy }).GetNewClosure()
             Prepare = $null
-            Install = $null
-            Render = ({ Render-PacproxyTask -DeployContext $DeployContext }).GetNewClosure()
-            Link = ({ New-PacproxyConfigLink -DeployContext $DeployContext }).GetNewClosure()
+            Install = ({ Install-Routeproxy -DeployContext $DeployContext }).GetNewClosure()
+            Render = ({ Render-RouteproxyTask -DeployContext $DeployContext }).GetNewClosure()
+            Link = ({ New-RouteproxyConfigLink -DeployContext $DeployContext }).GetNewClosure()
             Update = $null
             Tags = @("dev")
         }

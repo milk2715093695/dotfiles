@@ -10,3 +10,6 @@
 [submodule "smartdns/dnsmasq-china-list"]
 	path = smartdns/dnsmasq-china-list
 	url = https://github.com/felixonmars/dnsmasq-china-list.git
+[submodule "routeproxy/upstream/gfw-pac"]
+	path = routeproxy/upstream/gfw-pac
+	url = https://github.com/zhiyi7/gfw-pac.git

@@ -1,0 +1,14 @@
+[proxy]
+mode = "http"
+listen = ["127.0.0.1:6045", "[::1]:6045"]
+upstream = "127.0.0.1:9910"
+
+[rules]
+file = "__HOME__/.config/routeproxy/rules.toml"
+reload = true
+
+[logging]
+file = "__HOME__/.config/routeproxy/routeproxy.log"
+level = "info"
+max_size_mb = 5
+keep = 3

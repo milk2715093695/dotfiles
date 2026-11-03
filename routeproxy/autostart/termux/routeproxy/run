@@ -1,0 +1,4 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# 由 deploy 渲染: __ROUTEPROXY__ 替换为实际二进制路径；配置目录固定为 $HOME/.config/routeproxy（链接到 generated/routeproxy）
+exec __ROUTEPROXY__ run --config "$HOME/.config/routeproxy/config.toml" \
+    2>&1
