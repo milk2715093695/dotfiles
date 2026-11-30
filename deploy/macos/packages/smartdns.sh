@@ -129,22 +129,38 @@ link_smartdns_config() {
     link_item "$runtime_list" "$generated_list" || return 1
 }
 
-# 校验渲染后的 smartdns 配置；重启留给用户手动执行
+# 校验配置，并按 --service 策略重启 smartdns 加载新配置
 update_smartdns_config() {
     local generated_config="$REPO_ROOT/generated/smartdns/smartdns.conf"
-    local test_output=""
+    local service_mode
 
     step "校验 smartdns 配置"
 
-    if test_output="$(smartdns test -c "$generated_config" 2>&1)"; then
-        success "smartdns 配置测试通过"
-        plain "重启服务以加载新规则：sudo launchctl kickstart -k system/sh.brew.smartdns"
+    if ! smartdns test -c "$generated_config"; then
+        error "smartdns 配置测试失败"
+        return 1
+    fi
+    success "smartdns 配置测试通过"
+
+    service_mode="$(get_deploy_service_mode)"
+
+    if [ "$service_mode" = "skip" ]; then
+        plain "重启服务以加载新配置：sudo launchctl kickstart -k system/sh.brew.smartdns"
         return 0
     fi
 
-    error "smartdns 配置测试失败"
-    if [ -n "$test_output" ]; then
-        printf '%s\n' "$test_output" >&2
+    if [ "$service_mode" = "ask" ] && ! prompt_install_confirm "重启 smartdns 使新配置生效？"; then
+        plain "已跳过重启，手动重启：sudo launchctl kickstart -k system/sh.brew.smartdns"
+        return 0
     fi
-    return 1
+
+    step "重启 smartdns"
+
+    if ! sudo launchctl kickstart -k system/sh.brew.smartdns; then
+        error "smartdns 重启失败"
+        plain "若服务未加载，先执行：sudo brew services start smartdns"
+        return 1
+    fi
+
+    success "smartdns 配置已加载"
 }

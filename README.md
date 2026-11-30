@@ -285,9 +285,14 @@ render 阶段从子模块的 `accelerated-domains.china.conf` 提取 `server=/<d
 
 ```bash
 git submodule update --remote smartdns/dnsmasq-china-list
-./deploy/macos.sh --only smartdns --config-mode replace-link
-sudo launchctl kickstart -k system/sh.brew.smartdns
+./deploy/macos.sh --only smartdns --config-mode replace-link --service apply
 ```
+
+`--service` 控制是否让 deploy 重启服务，默认 `skip`（只打印需要手动执行的命令）：
+
+- `skip`：只校验配置，打印重启命令。
+- `ask`：重启前询问。
+- `apply`：直接执行 `sudo launchctl kickstart -k system/sh.brew.smartdns`。
 
 `cn-extra-domains.txt` 缺失时按空文件处理。
 
@@ -350,6 +355,7 @@ sudo launchctl kickstart -k system/sh.brew.smartdns
 - POSIX（macOS / Ubuntu / Termux）：
   - `--yes-install`：自动确认安装或更新软件包、插件等安装类操作。
   - `--config-mode ask|backup|replace|replace-link|skip`：配置目标已存在时的处理方式，默认 `ask`。
+  - `--service skip|ask|apply`：服务管理策略，默认 `skip`（目前仅 macOS smartdns 使用）。
   - `--preset beautification|beauty|development|dev`：按预设过滤部署单元（逗号分隔取并集）。
   - `--skip UNIT,...`：排除指定部署单元（逗号分隔，不区分大小写）。
   - `--only UNIT,...`：仅部署指定单元（逗号分隔，不区分大小写；与 `--preset` 互斥）。

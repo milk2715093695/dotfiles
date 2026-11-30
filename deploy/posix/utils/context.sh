@@ -2,6 +2,7 @@
 init_deploy_context() {
     DEPLOY_AUTO_INSTALL=false
     DEPLOY_CONFIG_MODE="ask"
+    DEPLOY_SERVICE_MODE="skip"
     DEPLOY_PRESET=""
     DEPLOY_ONLY_UNITS=""
     DEPLOY_SKIP_UNITS=""
@@ -21,4 +22,9 @@ get_deploy_config_mode() {
 set_deploy_config_mode() {
     local config_mode="$1"
     DEPLOY_CONFIG_MODE="$config_mode"
+}
+
+# 读取服务管理策略
+get_deploy_service_mode() {
+    printf '%s\n' "${DEPLOY_SERVICE_MODE:-skip}"
 }
