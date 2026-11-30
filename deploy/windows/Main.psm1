@@ -30,6 +30,17 @@ function Main {
 
     $deployUnits = @(
         @{
+            StageName = "安装合并字体"
+            Name = "Fonts"
+            AvailabilityCheck = ({ Test-MergedFontAvailable }).GetNewClosure()
+            Prepare = $null
+            Install = ({ Install-MergedFont -DeployContext $DeployContext }).GetNewClosure()
+            Render = $null
+            Link = $null
+            Update = ({ Update-MergedFont -DeployContext $DeployContext }).GetNewClosure()
+            Tags = @("beauty", "dev")
+        }
+        @{
             StageName = "安装 JetBrains 字体"
             Name = "JetBrains"
             AvailabilityCheck = ({ Test-UserJetBrainsMonoFont }).GetNewClosure()

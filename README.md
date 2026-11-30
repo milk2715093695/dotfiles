@@ -8,6 +8,7 @@
   - [3. 配置路径约定](#3-配置路径约定)
     - [routeproxy 部署与规则](#routeproxy-部署与规则)
     - [smartdns 规则更新](#smartdns-规则更新)
+    - [WezTerm 字体](#wezterm-字体)
   - [4. 部署](#4-部署)
     - [4.1. 预设覆盖](#41-预设覆盖)
     - [4.2. Ubuntu / Linux（Ubuntu 优先）](#42-ubuntu--linuxubuntu-优先)
@@ -296,6 +297,12 @@ git submodule update --remote smartdns/dnsmasq-china-list
 
 `cn-extra-domains.txt` 缺失时按空文件处理。
 
+### WezTerm 字体
+
+WezTerm 使用 [font-merge](https://github.com/milk2715093695/font-merge) 发布的合并字体 `JBWenKaiMonoNFM`（JetBrains Mono Nerd Font Mono + 霞鹜文楷等宽，只安装 Medium 字重），作为 `wezterm/wezterm.lua` 的首选字体；系统自带的其它字体仍保留为 fallback。
+
+WezTerm 只按字体族名从系统字体库解析，不能直接加载 `.ttf` 路径，因此必须先由部署把字体装进系统字体目录；已打开的窗口重载配置（`Ctrl+Shift+R`）或新开窗口后生效。
+
 ## 4. 部署
 
 部署脚本分为两套实现：
@@ -322,7 +329,7 @@ git submodule update --remote smartdns/dnsmasq-china-list
 
 - macOS：字体、WezTerm、CLI 工具、zsh 插件、Starship、zsh、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、tmux、routeproxy、smartdns，以及 Aerospace + borders + SketchyBar 窗口管理栈
 - Ubuntu / Linux：共享 POSIX 主流程，入口脚本以 Ubuntu 为主；包管理器优先级是 `apt -> dnf -> pacman -> brew`，实测除了字体安装被跳过以外其余在 Ubuntu 均可以成功
-- Windows：AltSnap、JetBrains Mono、WezTerm、PSGallery、CLI 工具、Starship、PowerShell、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、routeproxy
+- Windows：AltSnap、合并字体、JetBrains Mono、WezTerm、PSGallery、CLI 工具、Starship、PowerShell、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、routeproxy
 - Termux：共享 POSIX 主流程，但 WezTerm 会被显式跳过，考虑到手机上使用 Termux 作为终端；aria2、routeproxy 以 runit 服务部署（Termux:Boot 拉起）
 
 补充说明：
@@ -334,7 +341,7 @@ git submodule update --remote smartdns/dnsmasq-china-list
 - Linux 部署目前是 Ubuntu 优先，不应理解为完整通用 Linux 部署器
 - Ubuntu 上的 Cava 使用独立的 `cava/ubuntu` 配置
 - Windows 的 `PSFzf` 部署单元已移除（fzf 可用性由 CLI Tools 覆盖）
-- 自动字体安装目前主要覆盖 macOS；Windows 只单独处理 JetBrains Mono
+- 自动字体安装主要覆盖 macOS；Windows 安装 JetBrains Mono 与合并字体；Linux 的合并字体为实验性支持
 - POSIX 在无交互 TTY 时无法确认安装类操作，这类步骤会倾向于跳过
 - Windows 上的启动项注册会先询问确认，`-YesInstall` 可自动通过；aria2 的 Windows 启动项在测试通过后会撤销，避免常驻
 
@@ -380,7 +387,7 @@ git submodule update --remote smartdns/dnsmasq-china-list
 
 | POSIX 单元 | Windows 单元 | beauty | dev |
 |------------|-------------|--------|-----|
-| Fonts | JetBrains | x | x |
+| Fonts | Fonts + JetBrains | x | x |
 | WezTerm | WezTerm | x | x |
 | — | — | | |
 | CLI Tools | CLI Tools | | x |

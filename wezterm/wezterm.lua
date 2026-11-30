@@ -22,8 +22,8 @@ config.default_cursor_style = "BlinkingBar"
 config.color_scheme = "Tokyo Night Storm"
 
 -- 字体 helper
-local function font(family)
-	return { family = family, weight = "Bold" }
+local function font(family, weight)
+	return { family = family, weight = weight or "Bold" }
 end
 
 -- 字体 fallback 列表
@@ -53,6 +53,7 @@ end
 
 -- 字体配置
 config.font = wezterm.font_with_fallback({
+	font("JBWenKaiMonoNFM", "Medium"),
 	font("JetBrains Mono"),
 	font("MonaspiceNe Nerd Font Mono"),
 	font("Noto Sans Symbols 2"),
