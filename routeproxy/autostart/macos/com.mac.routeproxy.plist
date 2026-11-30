@@ -24,7 +24,7 @@
     <key>SoftResourceLimits</key>
     <dict>
         <key>NumberOfFiles</key>
-        <integer>4096</integer>
+        <integer>16384</integer>
     </dict>
 </dict>
 </plist>

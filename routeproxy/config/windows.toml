@@ -1,7 +1,9 @@
 [proxy]
 mode = "http"
 listen = ["127.0.0.1:6045", "[::1]:6045"]
-upstream = "127.0.0.1:9910"
+upstream = "http://127.0.0.1:9910"
+max_connections = 4096
+idle_timeout_secs = 300
 
 [rules]
 file = "__HOME__/.config/routeproxy/rules.toml"

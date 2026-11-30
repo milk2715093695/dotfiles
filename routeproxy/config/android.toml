@@ -1,7 +1,18 @@
 [proxy]
 mode = "transparent"
 listen = ["127.0.0.1:6045"]
-upstream = "127.0.0.1:9910"
+upstream = "http://127.0.0.1:9910"
+udp_upstream = "socks5://127.0.0.1:9909"
+max_connections = 4096
+idle_timeout_secs = 300
+
+[routing]
+exclude_ports = [53]
+
+[udp]
+enabled = true
+default = "proxy"
+reject_ports = [443]
 
 [rules]
 file = "/data/adb/routeproxy/rules.toml"
