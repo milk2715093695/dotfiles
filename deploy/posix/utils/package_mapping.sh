@@ -51,10 +51,6 @@ get_package_install_specs() {
                 printf '%s\n' "cask|blackhole-2ch"
             fi
             ;;
-        brew:font.jetbrains-mono)
-            [ "${DEPLOY_PLATFORM:-}" = "macos" ] || return 1
-            printf '%s\n' "cask|font-jetbrains-mono"
-            ;;
         brew:font.monaspace-nerd)
             [ "${DEPLOY_PLATFORM:-}" = "macos" ] || return 1
             printf '%s\n' "cask|font-monaspace-nerd-font"

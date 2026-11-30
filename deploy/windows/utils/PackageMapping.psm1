@@ -47,10 +47,6 @@ $script:PackageSpecsByManagerAndKey = @{
     "scoop:audio.cava" = @(
         @{ Kind = "package"; Name = "cava" }
     )
-    "scoop:font.jetbrains-mono" = @(
-        @{ Kind = "bucket"; Name = "nerd-fonts" }
-        @{ Kind = "package"; Name = "jetbrains-mono" }
-    )
     "scoop:cli.gitlogue" = @(
         @{ Kind = "package"; Name = "rust" }
     )

@@ -62,26 +62,6 @@ function Test-ScoopSoftwareRecordAvailable {
     return [bool]($apps | Select-String -Pattern $pattern)
 }
 
-# 检查 canonical font key 是否可用
-function Test-UserFontSoftwareAvailable {
-    param(
-        [Parameter(Mandatory)]
-        [string]$Key
-    )
-
-    switch ($Key) {
-        "font.jetbrains-mono" {
-            $fontInstalled = Get-ChildItem "$env:LOCALAPPDATA\Microsoft\Windows\Fonts" -ErrorAction SilentlyContinue |
-                Where-Object { $_.Name -match "JetBrainsMono" }
-
-            return [bool]$fontInstalled
-        }
-        default {
-            return $false
-        }
-    }
-}
-
 # 检查 PowerShell 相关 canonical key 是否可用
 function Test-PowerShellSoftwareAvailable {
     param(
@@ -112,10 +92,6 @@ function Test-SoftwareAvailable {
     )
 
     if (Test-SoftwareCommandAvailable -Key $Key) {
-        return $true
-    }
-
-    if (Test-UserFontSoftwareAvailable -Key $Key) {
         return $true
     }
 

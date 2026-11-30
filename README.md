@@ -329,7 +329,7 @@ WezTerm 只按字体族名从系统字体库解析，不能直接加载 `.ttf` �
 
 - macOS：字体、WezTerm、CLI 工具、zsh 插件、Starship、zsh、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、tmux、routeproxy、smartdns，以及 Aerospace + borders + SketchyBar 窗口管理栈
 - Ubuntu / Linux：共享 POSIX 主流程，入口脚本以 Ubuntu 为主；包管理器优先级是 `apt -> dnf -> pacman -> brew`，实测除了字体安装被跳过以外其余在 Ubuntu 均可以成功
-- Windows：AltSnap、合并字体、JetBrains Mono、WezTerm、PSGallery、CLI 工具、Starship、PowerShell、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、routeproxy
+- Windows：AltSnap、合并字体、WezTerm、PSGallery、CLI 工具、Starship、PowerShell、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、routeproxy
 - Termux：共享 POSIX 主流程，但 WezTerm 会被显式跳过，考虑到手机上使用 Termux 作为终端；aria2、routeproxy 以 runit 服务部署（Termux:Boot 拉起）
 
 补充说明：
@@ -341,7 +341,7 @@ WezTerm 只按字体族名从系统字体库解析，不能直接加载 `.ttf` �
 - Linux 部署目前是 Ubuntu 优先，不应理解为完整通用 Linux 部署器
 - Ubuntu 上的 Cava 使用独立的 `cava/ubuntu` 配置
 - Windows 的 `PSFzf` 部署单元已移除（fzf 可用性由 CLI Tools 覆盖）
-- 自动字体安装主要覆盖 macOS；Windows 安装 JetBrains Mono 与合并字体；Linux 的合并字体为实验性支持
+- 自动字体安装主要覆盖 macOS；Windows 安装合并字体；Linux 的合并字体为实验性支持
 - POSIX 在无交互 TTY 时无法确认安装类操作，这类步骤会倾向于跳过
 - Windows 上的启动项注册会先询问确认，`-YesInstall` 可自动通过；aria2 的 Windows 启动项在测试通过后会撤销，避免常驻
 
@@ -387,7 +387,7 @@ WezTerm 只按字体族名从系统字体库解析，不能直接加载 `.ttf` �
 
 | POSIX 单元 | Windows 单元 | beauty | dev |
 |------------|-------------|--------|-----|
-| Fonts | Fonts + JetBrains | x | x |
+| Fonts | Fonts | x | x |
 | WezTerm | WezTerm | x | x |
 | — | — | | |
 | CLI Tools | CLI Tools | | x |

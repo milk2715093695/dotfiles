@@ -35,7 +35,6 @@ get_fontconfig_font_pattern() {
     local software_key="$1"
 
     case "$software_key" in
-        font.jetbrains-mono) printf '%s\n' "jetbrains mono" ;;
         font.monaspace-nerd) printf '%s\n' "mona" ;;
         font.noto-sans-symbols-2) printf '%s\n' "noto sans symbols 2" ;;
         *) return 1 ;;

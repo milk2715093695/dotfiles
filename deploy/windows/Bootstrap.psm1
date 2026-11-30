@@ -23,7 +23,6 @@ Set-StrictMode -Version Latest
     "$PSScriptRoot\utils\Autostart.psm1"
     "$PSScriptRoot\packages\AltSnap.psm1"
     "$PSScriptRoot\packages\Fonts.psm1"
-    "$PSScriptRoot\packages\JetBrains.psm1"
     "$PSScriptRoot\packages\WezTerm.psm1"
     "$PSScriptRoot\packages\PWSH.psm1"
     "$PSScriptRoot\packages\CliTools.psm1"

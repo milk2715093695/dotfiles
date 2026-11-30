@@ -41,17 +41,6 @@ function Main {
             Tags = @("beauty", "dev")
         }
         @{
-            StageName = "安装 JetBrains 字体"
-            Name = "JetBrains"
-            AvailabilityCheck = ({ Test-UserJetBrainsMonoFont }).GetNewClosure()
-            Prepare = $null
-            Install = ({ Install-JetBrainsMonoUserFont -DeployContext $DeployContext }).GetNewClosure()
-            Render = $null
-            Link = $null
-            Update = $null
-            Tags = @("beauty", "dev")
-        }
-        @{
             StageName = "配置 WezTerm"
             Name = "WezTerm"
             AvailabilityCheck = ({ Test-WezTerm }).GetNewClosure()
