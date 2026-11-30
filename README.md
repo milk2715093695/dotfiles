@@ -253,6 +253,10 @@ nvim 目前以 LazyVim 为主，只做了少量覆写，并接入了 tmux 导航
 
 `routeproxy` 是 Rust 版本地转发代理，dotfiles 只保留配置模板、deploy、版本 pin `routeproxy/VERSION` 和最终规则生成：从 `gfw-pac` 读取四份规则文件，合并 `routeproxy/rules/user-overrides/`（隐私，不入库），调用 `rules build` 生成最终 `rules.toml`。
 
+配置模板按平台显式设置 `max_connections` 与 `idle_timeout_secs`：Android/Windows/macOS/Termux 均为 4096，超时为 300 秒；macOS launchd 的文件描述符上限为 16384。
+
+Android 透明 UDP 使用 NFQUEUE 处理本机 App、TPROXY 处理热点/转发；需要内核 `nfnetlink_queue`。完整规则安装失败时降级为只 DROP UDP 443，并记录状态；其他 UDP 可能直连。
+
 **Android 手动流程**
 
 1. 自己安装 Magisk 模块，保留模块自带的 Android `config.toml`。
