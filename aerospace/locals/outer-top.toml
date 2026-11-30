@@ -1,0 +1,3 @@
+# 6 = 刘海屏（safeAreaTop=32）下的值；
+# 部署时按 6 + (32 - safeAreaTop) 归一化，非刘海屏得到 38。
+    outer.top =        6

@@ -50,6 +50,7 @@ __pycache__/
 # 私密配置：忽略 Aerospace 本地应用规则
 /aerospace/locals/*
 !/aerospace/locals/.gitkeep
+!/aerospace/locals/outer-top.toml
 
 # 私密配置：忽略 Yazi 本地覆盖配置
 /yazi/locals/*
