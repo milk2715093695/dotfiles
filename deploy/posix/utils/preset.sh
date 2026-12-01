@@ -66,15 +66,31 @@ is_unit_selected() {
 }
 
 # 检查列表（逗号或空格分隔，不区分大小写）是否包含指定值
+# 逗号列表按逗号拆分，保留单元名中的空格（如 "CLI Tools"）
 list_contains() {
     local needle
     needle="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
     local haystack
-    haystack="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]' | tr ',' ' ')"
+    haystack="$(printf '%s' "$2" | tr '[:upper:]' '[:lower:]' | sed 's/[[:space:]]*,[[:space:]]*/,/g; s/^[[:space:]]*//; s/[[:space:]]*$//')"
 
-    local item
-    for item in $haystack; do
-        [ "$item" = "$needle" ] && return 0
-    done
+    [ "$haystack" = "$needle" ] && return 0
+
+    local item old_ifs
+    case "$haystack" in
+        *,*)
+            old_ifs="$IFS"
+            IFS=','
+            for item in $haystack; do
+                [ "$item" = "$needle" ] && { IFS="$old_ifs"; return 0; }
+            done
+            IFS="$old_ifs"
+            ;;
+        *)
+            for item in $haystack; do
+                [ "$item" = "$needle" ] && return 0
+            done
+            ;;
+    esac
+
     return 1
 }
