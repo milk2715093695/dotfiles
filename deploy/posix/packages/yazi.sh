@@ -3,6 +3,19 @@ check_yazi_available() {
     check_software_available filemanager.yazi
 }
 
+# 让 keg-only 的 ffmpeg-full / imagemagick-full 覆盖全局命令
+link_yazi_full_runtime_dependencies() {
+    [ "${DEPLOY_PLATFORM:-}" = "macos" ] || return 0
+    command -v brew >/dev/null 2>&1 || return 0
+
+    step "链接 ffmpeg-full 与 imagemagick-full"
+    if brew link ffmpeg-full imagemagick-full -f --overwrite; then
+        success "已链接 ffmpeg-full 与 imagemagick-full"
+    else
+        warn "链接 ffmpeg-full / imagemagick-full 失败；Yazi 仍可使用普通版本"
+    fi
+}
+
 # 安装 Yazi 配置所需运行时依赖
 install_yazi_runtime_dependencies() {
     install_software_key filemanager.yazi
@@ -29,6 +42,7 @@ render_yazi_config() {
 
 # 链接 Yazi 配置
 link_yazi_config() {
+    link_yazi_full_runtime_dependencies
     link_item "$HOME/.config/yazi" "$REPO_ROOT/generated/yazi"
 }
 

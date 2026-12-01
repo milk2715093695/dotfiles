@@ -32,7 +32,7 @@ get_package_install_specs() {
         brew:filemanager.yazi)
             printf '%s\n' \
                 "package|yazi" \
-                "package|ffmpeg" \
+                "package|ffmpeg-full" \
                 "package|7zip" \
                 "package|jq" \
                 "package|poppler" \
@@ -41,7 +41,7 @@ get_package_install_specs() {
                 "package|fzf" \
                 "package|zoxide" \
                 "package|resvg" \
-                "package|imagemagick" \
+                "package|imagemagick-full" \
                 "package|clipboard" \
                 "package|glow"
             ;;
