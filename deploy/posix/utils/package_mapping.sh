@@ -47,9 +47,6 @@ get_package_install_specs() {
             ;;
         brew:audio.cava)
             printf '%s\n' "package|cava"
-            if [ "${DEPLOY_PLATFORM:-}" = "macos" ]; then
-                printf '%s\n' "cask|blackhole-2ch"
-            fi
             ;;
         brew:font.monaspace-nerd)
             [ "${DEPLOY_PLATFORM:-}" = "macos" ] || return 1
