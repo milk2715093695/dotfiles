@@ -5,6 +5,7 @@
 [mgr]
 linemode     = "size"
 show_hidden  = true
+sort_by      = "natural"
 mouse_events = [ "click", "scroll", "drag" ]
 
 [preview]
