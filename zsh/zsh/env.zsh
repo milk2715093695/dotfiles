@@ -33,5 +33,8 @@ add_to_fpath() {
 # 当前用户 bin 目录
 add_to_path "$HOME/bin"
 
+# XDG 用户可执行目录
+add_to_path "$HOME/.local/bin"
+
 # 默认编辑器为 nvim
 export EDITOR=nvim
