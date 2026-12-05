@@ -114,6 +114,8 @@ run_deploy_unit_stage_from_vars() {
 
     if ! is_unit_selected "$deploy_unit_name" "$deploy_unit_tags"; then
         skip_msg "${deploy_unit_name} 被过滤，跳过"
+        # 顶层过滤不进入 run_deploy_stage，不应把“跳过”状态泄漏给后续单元
+        DEPLOY_UNIT_SKIPPED=false
         return 0
     fi
 
