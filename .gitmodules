@@ -10,3 +10,6 @@
 [submodule "routeproxy/upstream/gfw-pac"]
 	path = routeproxy/upstream/gfw-pac
 	url = https://github.com/zhiyi7/gfw-pac.git
+[submodule "rime/config"]
+	path = rime/config
+	url = https://github.com/milk2715093695/rime-config.git
