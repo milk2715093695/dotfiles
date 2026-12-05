@@ -53,7 +53,7 @@ end
 
 -- 字体配置
 config.font = wezterm.font_with_fallback({
-	font("JBWenKaiMonoNFM", "Medium"),
+	font("JBWenKaiNerdFont", "Medium"),
 	font("MonaspiceNe Nerd Font Mono"),
 	font("Noto Sans Symbols 2"),
 	font("Fira Code"),

@@ -23,7 +23,7 @@ main() {
     deploy_unit_install_stage="install_fonts"
     deploy_unit_render_stage=""
     deploy_unit_link_stage=""
-    deploy_unit_update_stage="update_wezterm_merged_font"
+    deploy_unit_update_stage="update_merged_fonts"
     deploy_unit_tags="beauty dev"
     run_deploy_unit_stage_from_vars
 

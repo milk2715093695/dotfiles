@@ -8,7 +8,7 @@
   - [3. 配置路径约定](#3-配置路径约定)
     - [routeproxy 部署与规则](#routeproxy-部署与规则)
     - [smartdns 规则更新](#smartdns-规则更新)
-    - [WezTerm 字体](#wezterm-字体)
+    - [合并字体](#合并字体)
   - [4. 部署](#4-部署)
     - [4.1. 预设覆盖](#41-预设覆盖)
     - [4.2. Ubuntu / Linux（Ubuntu 优先）](#42-ubuntu--linuxubuntu-优先)
@@ -297,11 +297,14 @@ git submodule update --remote smartdns/dnsmasq-china-list
 
 `cn-extra-domains.txt` 缺失时按空文件处理。
 
-### WezTerm 字体
+### 合并字体
 
-WezTerm 使用 [font-merge](https://github.com/milk2715093695/font-merge) 发布的合并字体 `JBWenKaiMonoNFM`（JetBrains Mono Nerd Font Mono + 霞鹜文楷等宽，只安装 Medium 字重），作为 `wezterm/wezterm.lua` 的首选字体；系统自带的其它字体仍保留为 fallback。
+WezTerm 与 Rime 使用 [font-merge](https://github.com/milk2715093695/font-merge) 发布的合并字体，部署时按 release 的 `SHA256SUMS` 检查：
 
-WezTerm 只按字体族名从系统字体库解析，不能直接加载 `.ttf` 路径，因此必须先由部署把字体装进系统字体目录；已打开的窗口重载配置（`Ctrl+Shift+R`）或新开窗口后生效。
+- WezTerm：`JBWenKaiNF-Medium.ttf`（family `JBWenKaiNerdFont`），首选字体。
+- Rime：`JBWenKaiNF-SemiBold.ttf`（family `JBWenKaiNerdFont`），Squirrel / Weasel 界面字体。
+
+WezTerm 只按族名从系统字体库解析，安装后重载配置（`Ctrl+Shift+R`）或新开窗口生效。
 
 ## 4. 部署
 
