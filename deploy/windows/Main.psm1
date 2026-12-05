@@ -172,6 +172,17 @@ function Main {
             Update = $null
             Tags = @("dev")
         }
+        @{
+            StageName = "配置 Rime"
+            Name = "Rime"
+            AvailabilityCheck = ({ Test-Rime }).GetNewClosure()
+            Prepare = ({ Initialize-RimeConfig }).GetNewClosure()
+            Install = ({ Install-Rime -DeployContext $DeployContext }).GetNewClosure()
+            Render = ({ New-RimeRenderConfig }).GetNewClosure()
+            Link = ({ New-RimeConfigLink -DeployContext $DeployContext }).GetNewClosure()
+            Update = ({ Update-Rime }).GetNewClosure()
+            Tags = @("dev")
+        }
     )
 
     foreach ($unit in $deployUnits) {

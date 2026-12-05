@@ -161,5 +161,18 @@ main() {
     deploy_unit_tags="dev"
     run_deploy_unit_stage_from_vars
 
+    if [ "${DEPLOY_PLATFORM:-}" = "macos" ]; then
+        deploy_unit_stage_name="配置 Rime"
+        deploy_unit_name="Rime"
+        deploy_unit_availability_check="check_rime_available"
+        deploy_unit_prepare_stage="prepare_rime_config"
+        deploy_unit_install_stage="install_rime"
+        deploy_unit_render_stage="render_rime_config"
+        deploy_unit_link_stage="link_rime_config"
+        deploy_unit_update_stage="update_rime_config"
+        deploy_unit_tags="dev"
+        run_deploy_unit_stage_from_vars
+    fi
+
     success "部署完成"
 }

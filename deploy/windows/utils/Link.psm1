@@ -15,7 +15,7 @@ function Test-TargetExists {
     return ($null -ne $item)
 }
 
-# 判断目标是否为符号链接
+# 判断目标是否为符号链接或 junction
 function Test-SymbolicLink {
     param(
         [Parameter(Mandatory)]
@@ -23,7 +23,15 @@ function Test-SymbolicLink {
     )
 
     $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
-    return ($null -ne $item -and -not [string]::IsNullOrEmpty($item.LinkType))
+    if ($null -eq $item) {
+        return $false
+    }
+
+    if (-not [string]::IsNullOrEmpty($item.LinkType)) {
+        return $true
+    }
+
+    return [bool]($item.Attributes -band [IO.FileAttributes]::ReparsePoint)
 }
 
 # 判断目标链接是否已经指向源路径
@@ -95,23 +103,40 @@ function Remove-Target {
         [string]$TargetPath
     )
 
-    Remove-Item -LiteralPath $TargetPath -Recurse -Force
+    $item = Get-Item -LiteralPath $TargetPath -Force -ErrorAction SilentlyContinue
+    if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        if ($item.PSIsContainer) {
+            [IO.Directory]::Delete($TargetPath)
+        } else {
+            [IO.File]::Delete($TargetPath)
+        }
+    } else {
+        Remove-Item -LiteralPath $TargetPath -Recurse -Force
+    }
     Write-SUCCESS "已删除：$TargetPath"
 }
 
-# 创建符号链接
+# 创建符号链接或 junction
 function New-Link {
     param(
         [Parameter(Mandatory)]
         [string]$TargetPath,
 
         [Parameter(Mandatory)]
-        [string]$SourcePath
+        [string]$SourcePath,
+
+        [switch]$Junction
     )
 
     $parent = Split-Path -Parent $TargetPath
     if (-not [string]::IsNullOrWhiteSpace($parent)) {
         New-Item -ItemType Directory -Force -Path $parent | Out-Null
+    }
+
+    if ($Junction) {
+        New-Item -ItemType Junction -Path $TargetPath -Target $SourcePath | Out-Null
+        Write-SUCCESS "已创建 junction：$TargetPath -> $SourcePath"
+        return
     }
 
     New-Item -ItemType SymbolicLink -Path $TargetPath -Target $SourcePath | Out-Null
@@ -125,7 +150,8 @@ function New-SymbolicLink {
         [hashtable]$DeployContext,
 
         [string]$TargetPath,
-        [string]$SourcePath
+        [string]$SourcePath,
+        [switch]$Junction
     )
 
     # 先处理已正确链接的情况，避免重复删除或备份
@@ -145,11 +171,11 @@ function New-SymbolicLink {
         switch ($action) {
             "backup" {
                 Backup-Target $TargetPath
-                New-Link -TargetPath $TargetPath -SourcePath $SourcePath
+                New-Link -TargetPath $TargetPath -SourcePath $SourcePath -Junction:$Junction
             }
             "replace" {
                 Remove-Target $TargetPath
-                New-Link -TargetPath $TargetPath -SourcePath $SourcePath
+                New-Link -TargetPath $TargetPath -SourcePath $SourcePath -Junction:$Junction
             }
             "replace-link" {
                 if (Test-SymbolicLink $TargetPath) {
@@ -157,7 +183,7 @@ function New-SymbolicLink {
                 } else {
                     Backup-Target $TargetPath
                 }
-                New-Link -TargetPath $TargetPath -SourcePath $SourcePath
+                New-Link -TargetPath $TargetPath -SourcePath $SourcePath -Junction:$Junction
             }
             "skip" {
                 Write-SKIP "跳过：$TargetPath"
@@ -166,7 +192,7 @@ function New-SymbolicLink {
         return
     }
 
-    New-Link -TargetPath $TargetPath -SourcePath $SourcePath
+    New-Link -TargetPath $TargetPath -SourcePath $SourcePath -Junction:$Junction
 }
 
 Export-ModuleMember -Function New-SymbolicLink, Test-TargetExists

@@ -33,5 +33,6 @@ source "$_BOOT_DIR/packages/fastfetch.sh"               # fastfetch 配置
 source "$_BOOT_DIR/packages/gitlogue.sh"             # gitlogue 配置
 source "$_BOOT_DIR/packages/aria2.sh"                # aria2 配置
 source "$_BOOT_DIR/packages/routeproxy.sh"           # routeproxy 公共部署逻辑
+source "$_BOOT_DIR/packages/rime.sh"                # Rime 输入法配置
 
 source "$_BOOT_DIR/main.sh"                             # 入口函数

@@ -79,3 +79,9 @@ __pycache__/
 # routeproxy 本地规则覆盖
 /routeproxy/rules/user-overrides/*
 !/routeproxy/rules/user-overrides/.gitkeep
+
+# 私密配置：Rime 私有层（词库、短语、语法模型）
+/rime/local/
+
+# Rime 构建产物
+/installation.yaml

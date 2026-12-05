@@ -62,6 +62,10 @@ get_package_install_specs() {
                 "cask|nikitabobko/tap/aerospace" \
                 "package|borders"
             ;;
+        brew:rime.squirrel)
+            [ "${DEPLOY_PLATFORM:-}" = "macos" ] || return 1
+            printf '%s\n' "cask|squirrel-app"
+            ;;
 
         apt:cli.fd)
             printf '%s\n' \

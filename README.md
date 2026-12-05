@@ -8,6 +8,7 @@
   - [3. 配置路径约定](#3-配置路径约定)
     - [routeproxy 部署与规则](#routeproxy-部署与规则)
     - [smartdns 规则更新](#smartdns-规则更新)
+    - [rime 配置](#rime-配置)
     - [合并字体](#合并字体)
   - [4. 部署](#4-部署)
     - [4.1. 预设覆盖](#41-预设覆盖)
@@ -176,6 +177,9 @@ nvim 目前以 LazyVim 为主，只做了少量覆写，并接入了 tmux 导航
 │   ├── rules/user-overrides                    # 本地规则覆盖（隐私，不入库）
 │   ├── autostart                               # 多平台自启动定义
 │   └── upstream/gfw-pac                        # 规则资产子模块
+├── rime                    # Rime 输入法配置
+│   ├── config              # 配置子模块（schema、词库与渲染脚本）
+│   └── local               # 私有层（词库、短语、语法模型，gitignored）
 ├── README.md
 ├── sketchybar              # SketchyBar 配置子模块
 ├── smartdns                # smartdns 分流 DNS 配置
@@ -242,6 +246,7 @@ nvim 目前以 LazyVim 为主，只做了少量覆写，并接入了 tmux 导航
 - `~/.config/routeproxy/` -> `dotfiles/generated/routeproxy/`
 - `$(brew --prefix)/etc/smartdns/smartdns.conf` -> `dotfiles/generated/smartdns/smartdns.conf`
 - `$(brew --prefix)/etc/smartdns/china-domains.txt` -> `dotfiles/generated/smartdns/china-domains.txt`
+- `~/Library/Rime` -> `dotfiles/generated/rime/`（macOS），`%APPDATA%\Rime` -> `dotfiles\generated\rime\`（Windows junction）
 
 `locals/` 目录用于存放机器特定的本地覆盖配置，不进入 Git 追踪。它与 `generated/` 渲染目录配合：
 
@@ -280,7 +285,7 @@ macOS 的 smartdns 配置和 CN 域名列表由 deploy 管理：
 - **CN 规则上游**：`smartdns/dnsmasq-china-list/` 子模块（固定 felixonmars/dnsmasq-china-list 的提交）。
 - **本地例外**：`smartdns/rules/cn-extra-domains.txt`（隐私，不入库；模板见 `.example`）。
 
-render 阶段从子模块的 `accelerated-domains.china.conf` 提取 `server=/<domain>/...`，合并本地例外并去重排序，校验条数和关键域名后写入 `generated/smartdns/china-domains.txt`；同时把源配置中的 `__HOMEBREW_PREFIX__` 展开为 `$(brew --prefix)`，写入 `generated/smartdns/smartdns.conf`。link 阶段把这两个文件链接到 `$(brew --prefix)/etc/smartdns/`，smartdns 读取展开后的绝对路径。
+render 阶段从子模块的 `accelerated-domains.china.conf` 提取 `server=/<domain>/...`，合并本地例外并去重排序，校验条数和关键域名后写入 `generated/smartdns/china-domains.txt`；同时把源配置中的 `__HOMEBREW_PREFIX__` 展开为 `$(brew --prefix)`，写入 `generated/smartdns/smartdns.conf`。link 阶段把这两个文件链接到 `$(brew --prefix)/etc/smartdns/`，smartdns 读取展开后的绝对路径；`cn-extra-domains.txt` 缺失时按空文件处理。
 
 更新上游规则并重新部署：
 
@@ -295,7 +300,17 @@ git submodule update --remote smartdns/dnsmasq-china-list
 - `ask`：重启前询问。
 - `apply`：直接执行 `sudo launchctl kickstart -k system/sh.brew.smartdns`。
 
-`cn-extra-domains.txt` 缺失时按空文件处理。
+### rime 配置
+
+Rime 配置来自 `rime-config` 仓库（`rime/config` 子模块），个人词库与短语放在 `rime/local/`（gitignored）。
+
+```bash
+./deploy/macos.sh --only Rime --config-mode replace-link
+```
+
+macOS 链接到 `~/Library/Rime`，Windows 链接到 `%APPDATA%\Rime`；Windows 需要 Python 3.11+。Android 的 Trime 需手动同步到 app 私有目录 `files/rime`。
+
+Squirrel 安装后需在“系统设置 > 键盘 > 输入法”里手动添加，部署不会自动添加输入源。
 
 ### 合并字体
 
@@ -330,14 +345,14 @@ WezTerm 只按族名从系统字体库解析，安装后重载配置（`Ctrl+Shi
 
 当前实际覆盖范围：
 
-- macOS：字体、WezTerm、CLI 工具、zsh 插件、Starship、zsh、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、tmux、routeproxy、smartdns，以及 Aerospace + borders + SketchyBar 窗口管理栈
+- macOS：字体、WezTerm、CLI 工具、zsh 插件、Starship、zsh、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、tmux、routeproxy、smartdns、Rime（Squirrel），以及 Aerospace + borders + SketchyBar 窗口管理栈
 - Ubuntu / Linux：共享 POSIX 主流程，入口脚本以 Ubuntu 为主；包管理器优先级是 `apt -> dnf -> pacman -> brew`，实测除了字体安装被跳过以外其余在 Ubuntu 均可以成功
-- Windows：AltSnap、合并字体、WezTerm、PSGallery、CLI 工具、Starship、PowerShell、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、routeproxy
+- Windows：AltSnap、合并字体、WezTerm、PSGallery、CLI 工具、Starship、PowerShell、Yazi、Cava、LazyVim、fastfetch、gitlogue、aria2、routeproxy、Rime（Weasel）
 - Termux：共享 POSIX 主流程，但 WezTerm 会被显式跳过，考虑到手机上使用 Termux 作为终端；aria2、routeproxy 以 runit 服务部署（Termux:Boot 拉起）
 
 补充说明：
 
-- 仓库当前包含 `tmux/plugins/tpm`、`sketchybar/`、`routeproxy/upstream/gfw-pac` 与 `smartdns/dnsmasq-china-list` 四个子模块，因此示例中的克隆命令保留 `--recurse-submodules`。
+- 仓库当前包含 `tmux/plugins/tpm`、`sketchybar/`、`routeproxy/upstream/gfw-pac`、`smartdns/dnsmasq-china-list` 与 `rime/config` 五个子模块，因此示例中的克隆命令保留 `--recurse-submodules`。
 
 已知约束：
 
@@ -345,6 +360,7 @@ WezTerm 只按族名从系统字体库解析，安装后重载配置（`Ctrl+Shi
 - Ubuntu 上的 Cava 使用独立的 `cava/ubuntu` 配置
 - Windows 的 `PSFzf` 部署单元已移除（fzf 可用性由 CLI Tools 覆盖）
 - 自动字体安装主要覆盖 macOS；Windows 安装合并字体；Linux 的合并字体为实验性支持
+- 输入法本体只安装、不自动添加系统输入源；Android 的 Trime 需手动同步配置
 - POSIX 在无交互 TTY 时无法确认安装类操作，这类步骤会倾向于跳过
 - Windows 上的启动项注册会先询问确认，`-YesInstall` 可自动通过；aria2 的 Windows 启动项在测试通过后会撤销，避免常驻
 
@@ -409,6 +425,7 @@ WezTerm 只按族名从系统字体库解析，安装后重载配置（`Ctrl+Shi
 | borders | — | x | |
 | SketchyBar | — | x | |
 | routeproxy | routeproxy | | x |
+| Rime | Rime | | x |
 
 示例：
 

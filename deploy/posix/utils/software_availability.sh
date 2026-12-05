@@ -80,6 +80,11 @@ check_software_available() {
                 || check_homebrew_cask_software_available "wezterm" \
                 || check_flatpak_app_software_available "org.wezfurlong.wezterm"
             ;;
+        rime.squirrel)
+            [ -d "/Library/Input Methods/Squirrel.app" ] \
+                || [ -d "/Applications/Squirrel.app" ] \
+                || check_homebrew_cask_software_available "squirrel-app"
+            ;;
         *)
             check_command_software_available "$software_key"
             ;;

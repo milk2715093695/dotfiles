@@ -34,6 +34,7 @@ Set-StrictMode -Version Latest
     "$PSScriptRoot\packages\Gitlogue.psm1"
     "$PSScriptRoot\packages\Routeproxy.psm1"
     "$PSScriptRoot\packages\Aria2.psm1"
+    "$PSScriptRoot\packages\Rime.psm1"
     "$PSScriptRoot\Main.psm1"
 ) | ForEach-Object { Import-Module $_ -Force }
 

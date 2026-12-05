@@ -69,6 +69,9 @@ $script:PackageSpecsByManagerAndKey = @{
     "winget:cli.aria2" = @(
         @{ Kind = "package"; Name = "aria2.aria2" }
     )
+    "winget:rime.weasel" = @(
+        @{ Kind = "package"; Name = "Rime.Weasel" }
+    )
 }
 
 # Return install specs for a canonical software key on a package manager.
