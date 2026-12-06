@@ -29,7 +29,11 @@ function Get-MergedFontText {
     )
 
     try {
-        return (Invoke-WebRequest -Uri "$script:MergedFontUrl/$Name" -UseBasicParsing).Content
+        $response = Invoke-WebRequest -Uri "$script:MergedFontUrl/$Name" -UseBasicParsing
+        if ($response.Content -is [byte[]]) {
+            return [System.Text.Encoding]::UTF8.GetString($response.Content)
+        }
+        return $response.Content
     } catch {
         Write-WARNING "下载 $Name 失败：$($_.Exception.Message)"
         return $null

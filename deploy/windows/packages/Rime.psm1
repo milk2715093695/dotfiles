@@ -114,9 +114,9 @@ function Update-Rime {
     }
 
     Write-STEP "重新部署 Weasel"
-    & $deployer /deploy
-    if ($LASTEXITCODE -ne 0) {
-        throw "Weasel 重新部署失败"
+    $proc = Start-Process -FilePath $deployer -ArgumentList "/deploy" -Wait -PassThru
+    if ($proc.ExitCode -ne 0) {
+        throw "Weasel 重新部署失败（exit=$($proc.ExitCode)）"
     }
 }
 
